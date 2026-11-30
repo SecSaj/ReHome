@@ -1,20 +1,32 @@
+
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the ReHomeModel without using a controller or view. These tests verify
- * listing management, searching, waitlist behavior, input validation, and timed
- * offers. Fixed timestamps are used so the tests do not need to wait for an
- * actual timer.
+ * Tests the ReHomeModel class using JUnit 5.
+ *
+ * These tests verify the application's business logic
+ * independently of the controller and console view.
+ *
+ * The tests cover item creation, searching, FIFO waitlists,
+ * passes, claims, cancellation, automatic offer expiration,
+ * pickup confirmation, and no-show recovery.
+ *
+ * Normal operations and invalid inputs are tested to ensure
+ * that the model preserves its data and queue behavior.
+ *
+ * Simulated timestamps are used to test offer deadlines
+ * without waiting for real time to pass.
  */
 public class ReHomeModelTest
 {
-
     /**
-     * Tests the default five-minute offer duration and an initially empty item
-     * catalog.
+     * Tests the default five-minute offer duration
+     * and the initial empty catalog.
      */
     @Test
     public void testDefaultWindowAndEmptyCatalog()
@@ -34,7 +46,8 @@ public class ReHomeModelTest
 
 
     /**
-     * Tests a custom offer duration and rejects zero or negative durations.
+     * Tests a custom offer duration and verifies that
+     * zero or negative durations are rejected.
      */
     @Test
     public void testCustomWindowAndBadDuration()
@@ -49,82 +62,67 @@ public class ReHomeModelTest
             11000L,
             model.getItemSnapshot(id).getOfferDeadlineMillis());
 
-        try
-        {
-            new ReHomeModel(0);
-            fail("Expected IllegalArgumentException");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals("Liam", model.peekNext(id));
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new ReHomeModel(0));
 
-        try
-        {
-            new ReHomeModel(-1);
-            fail("Expected IllegalArgumentException");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals("Liam", model.peekNext(id));
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new ReHomeModel(-1));
+
+        assertEquals("Liam", model.peekNext(id));
     }
 
 
     /**
-     * Tests item validation and verifies that an invalid item does not consume
-     * an ID.
+     * Tests item creation, validation, and stable IDs.
+     *
+     * Invalid listings must not consume item IDs.
      */
     @Test
     public void testAddItemValidationAndStableIds()
     {
         ReHomeModel model = new ReHomeModel();
 
-        try
-        {
-            model.addItem("  ", "", "Dorm");
-            fail("Blank name should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertTrue(model.getAvailableItems().isEmpty());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem("  ", "", "Dorm"));
 
-        try
-        {
-            model.addItem("Lamp", repeat('x', 201), "Dorm");
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                "Lamp", repeat('x', 201), "Dorm"));
 
-            fail("Long description should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertTrue(model.getAvailableItems().isEmpty());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                "Lamp", "OK", repeat('x', 31)));
 
-        try
-        {
-            model.addItem("Lamp", "OK", repeat('x', 31));
+        assertTrue(model.getAvailableItems().isEmpty());
 
-            fail("Long category should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertTrue(model.getAvailableItems().isEmpty());
-        }
+        assertEquals(
+            1,
+            model.addItem(" Lamp ", " ", "Dorm"));
 
-        assertEquals(1, model.addItem(" Lamp ", " ", "Dorm"));
+        assertEquals(
+            2,
+            model.addItem("Book", "Calculus", "Books"));
 
-        assertEquals(2, model.addItem("Book", "Calculus", "Books"));
+        assertEquals(
+            "Lamp",
+            model.getItemSnapshot(1).getName());
 
-        assertEquals("Lamp", model.getItemSnapshot(1).getName());
-
-        assertEquals("", model.getItemSnapshot(1).getDescription());
+        assertEquals(
+            "",
+            model.getItemSnapshot(1).getDescription());
     }
 
 
     /**
-     * Tests keyword and category searches. Searches must ignore capitalization
-     * and preserve the original item IDs.
+     * Tests keyword searching and category filtering.
+     *
+     * Searches must ignore capitalization while
+     * preserving permanent item IDs.
      */
     @Test
     public void testSearchKeywordAndCategory()
@@ -133,25 +131,39 @@ public class ReHomeModelTest
 
         model.addItem("Desk Lamp", "Bright light", "Dorm");
 
-        model.addItem("Textbook", "Lamp illustrations", "Books");
+        model.addItem(
+            "Textbook", "Lamp illustrations", "Books");
 
-        model.addItem("Mini Fridge", "Good condition", "Dorm");
+        model.addItem(
+            "Mini Fridge", "Good condition", "Dorm");
 
-        assertEquals(1, model.searchItems("LaMp", "dOrM").size());
+        assertEquals(
+            1,
+            model.searchItems("LaMp", "dOrM").size());
 
-        assertEquals(1, model.searchItems("lamp", "Dorm").get(0).getId());
+        assertEquals(
+            1,
+            model.searchItems("lamp", "Dorm")
+                .get(0).getId());
 
-        assertEquals(2, model.searchItems("lamp", "").size());
+        assertEquals(
+            2,
+            model.searchItems("lamp", "").size());
 
-        assertEquals(0, model.searchItems("lamp", "Food").size());
+        assertEquals(
+            0,
+            model.searchItems("lamp", "Food").size());
 
-        assertEquals(3, model.getAvailableItems().size());
+        assertEquals(
+            3,
+            model.getAvailableItems().size());
     }
 
 
     /**
-     * Tests that invalid search filters and item IDs are rejected without
-     * changing existing items.
+     * Tests invalid search filters and unknown item IDs.
+     *
+     * Invalid requests must not modify existing listings.
      */
     @Test
     public void testBadSearchAndUnknownId()
@@ -160,41 +172,31 @@ public class ReHomeModelTest
 
         model.addItem("Lamp", "", "Dorm");
 
-        try
-        {
-            model.searchItems(null, "");
-            fail("Null keyword should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals(1, model.getAvailableItems().size());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.searchItems(null, ""));
 
-        try
-        {
-            model.searchItems("", "Dorm\nOther");
-            fail("Control character should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals(1, model.getAvailableItems().size());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.searchItems("", "Dorm\nOther"));
 
-        try
-        {
-            model.getItemSnapshot(999);
-            fail("Unknown ID should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals("Lamp", model.getItemSnapshot(1).getName());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.getItemSnapshot(999));
+
+        assertEquals(
+            1,
+            model.getAvailableItems().size());
+
+        assertEquals(
+            "Lamp",
+            model.getItemSnapshot(1).getName());
     }
 
 
     /**
-     * Tests that different items have independent queues and that an empty
-     * queue has no front student.
+     * Tests that separate items maintain independent
+     * FIFO queues and empty waitlists return null.
      */
     @Test
     public void testSeparateQueuesAndPeekEmpty()
@@ -219,8 +221,10 @@ public class ReHomeModelTest
 
 
     /**
-     * Tests that duplicate names are rejected without changing the original
-     * queue order.
+     * Tests that duplicate student requests are rejected
+     * regardless of capitalization and surrounding spaces.
+     *
+     * The original queue must remain unchanged.
      */
     @Test
     public void testDuplicateNameDoesNotChangeQueue()
@@ -232,27 +236,26 @@ public class ReHomeModelTest
         model.joinWaitlist(id, "Liam", 10000L);
         model.joinWaitlist(id, "Luc", 10001L);
 
-        try
-        {
-            model.joinWaitlist(id, " liAM ", 10002L);
-            fail("Duplicate should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals(
-                Arrays.asList("Liam", "Luc"),
-                model.getItemSnapshot(id).getWaitingNames());
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.joinWaitlist(
+                id, " liAM ", 10002L));
 
-            assertEquals(
-                11000L,
-                model.getItemSnapshot(id).getOfferDeadlineMillis());
-        }
+        assertEquals(
+            Arrays.asList("Liam", "Luc"),
+            model.getItemSnapshot(id).getWaitingNames());
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
     }
 
 
     /**
-     * Tests blank, overlong, null, and invalid student names. Rejected names
-     * must leave the queue empty.
+     * Tests invalid student names, including blank,
+     * overlong, null, and control-character entries.
+     *
+     * Invalid requests must leave the waitlist empty.
      */
     @Test
     public void testInvalidStudentNamesLeaveQueueUnchanged()
@@ -261,61 +264,63 @@ public class ReHomeModelTest
 
         int id = model.addItem("Lamp", "", "");
 
-        String[] badNames = { "", "  ", repeat('a', 61), "Name\nOther", null };
+        String[] badNames = {
+            "",
+            "  ",
+            repeat('a', 61),
+            "Name\nOther",
+            null
+        };
 
         for (String name : badNames)
         {
-            try
-            {
-                model.joinWaitlist(id, name, 100L);
-                fail("Invalid name should fail");
-            }
-            catch (IllegalArgumentException expected)
-            {
-                assertNull(model.peekNext(id));
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> model.joinWaitlist(
+                    id, name, 100L));
 
-                assertEquals(
-                    0L,
-                    model.getItemSnapshot(id).getOfferDeadlineMillis());
-            }
+            assertNull(model.peekNext(id));
+
+            assertEquals(
+                0L,
+                model.getItemSnapshot(id)
+                    .getOfferDeadlineMillis());
         }
     }
 
 
     /**
-     * Tests that null text and control characters cannot be used to create an
-     * item.
+     * Tests that invalid item names and control
+     * characters cannot create listings.
      */
     @Test
     public void testInvalidItemCharacters()
     {
         ReHomeModel model = new ReHomeModel();
 
-        try
-        {
-            model.addItem("Lamp\u0007", "", "");
-            fail("Control character should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals(0, model.getAvailableItems().size());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                "Lamp" + (char)7, "", ""));
 
-        try
-        {
-            model.addItem(null, "", "");
-            fail("Null item name should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals(1, model.addItem("Lamp", "", ""));
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(null, "", ""));
+
+        assertEquals(
+            0,
+            model.getAvailableItems().size());
+
+        assertEquals(
+            1,
+            model.addItem("Lamp", "", ""));
     }
 
 
     /**
-     * Tests that passing removes the current front and gives the next student a
-     * full offer window.
+     * Tests that passing removes only the front student.
+     *
+     * The next student receives a new full offer window.
      */
     @Test
     public void testPassStudentGivesNextFullWindow()
@@ -327,7 +332,9 @@ public class ReHomeModelTest
         model.joinWaitlist(id, "Liam", 10000L);
         model.joinWaitlist(id, "Luc", 10001L);
 
-        assertEquals("Liam", model.passStudent(id, "Liam", 10500L));
+        assertEquals(
+            "Liam",
+            model.passStudent(id, "Liam", 10500L));
 
         assertEquals("Luc", model.peekNext(id));
 
@@ -335,17 +342,21 @@ public class ReHomeModelTest
             11500L,
             model.getItemSnapshot(id).getOfferDeadlineMillis());
 
-        assertEquals("Luc", model.passStudent(id, "Luc", 11000L));
+        assertEquals(
+            "Luc",
+            model.passStudent(id, "Luc", 11000L));
 
         assertNull(model.peekNext(id));
 
-        assertEquals(0L, model.getItemSnapshot(id).getOfferDeadlineMillis());
+        assertEquals(
+            0L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
     }
 
 
     /**
-     * Tests that an incorrect expected-front name cannot remove the actual
-     * front student.
+     * Tests that an incorrect expected-front name
+     * cannot remove the actual front student.
      */
     @Test
     public void testWrongExpectedFrontIsRejected()
@@ -356,26 +367,23 @@ public class ReHomeModelTest
 
         model.joinWaitlist(id, "Liam", 10000L);
 
-        try
-        {
-            model.passStudent(id, "Someone Else", 10500L);
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.passStudent(
+                id, "Someone Else", 10500L));
 
-            fail("Wrong front should fail");
-        }
-        catch (IllegalStateException expected)
-        {
-            assertEquals("Liam", model.peekNext(id));
+        assertEquals("Liam", model.peekNext(id));
 
-            assertEquals(
-                11000L,
-                model.getItemSnapshot(id).getOfferDeadlineMillis());
-        }
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
     }
 
 
     /**
-     * Tests that passing or claiming an item with an empty waitlist produces an
-     * appropriate error.
+     * Tests that passing or claiming with an empty
+     * waitlist produces an exception without
+     * changing item availability.
      */
     @Test
     public void testEmptyPassAndClaim()
@@ -384,31 +392,26 @@ public class ReHomeModelTest
 
         int id = model.addItem("Lamp", "", "");
 
-        try
-        {
-            model.passStudent(id, "Liam", 100L);
-            fail("Empty pass should fail");
-        }
-        catch (IllegalStateException expected)
-        {
-            assertNull(model.peekNext(id));
-        }
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.passStudent(id, "Liam", 100L));
 
-        try
-        {
-            model.claimItem(id, "Liam", 100L);
-            fail("Empty claim should fail");
-        }
-        catch (IllegalStateException expected)
-        {
-            assertFalse(model.getItemSnapshot(id).isClaimed());
-        }
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.claimItem(id, "Liam", 100L));
+
+        assertNull(model.peekNext(id));
+
+        assertFalse(
+            model.getItemSnapshot(id).isClaimed());
     }
 
 
     /**
-     * Tests that claiming an item changes its availability and rejects future
-     * waitlist actions.
+     * Tests that successfully claiming an item makes
+     * it unavailable while preserving its waitlist.
+     *
+     * Further joins and passes must be rejected.
      */
     @Test
     public void testClaimEndsAvailabilityAndPreservesWaitlist()
@@ -420,44 +423,51 @@ public class ReHomeModelTest
         model.joinWaitlist(id, "Liam", 10000L);
         model.joinWaitlist(id, "Luc", 10001L);
 
-        assertEquals("Liam", model.claimItem(id, "Liam", 10500L));
+        assertEquals(
+            "Liam",
+            model.claimItem(id, "Liam", 10500L));
 
-        assertTrue(model.getItemSnapshot(id).isClaimed());
+        assertTrue(
+            model.getItemSnapshot(id).isClaimed());
 
-        assertEquals(0L, model.getItemSnapshot(id).getOfferDeadlineMillis());
+        assertEquals(
+            0L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
 
         assertEquals(
             Arrays.asList("Liam", "Luc"),
             model.getItemSnapshot(id).getWaitingNames());
 
         assertTrue(model.getAvailableItems().isEmpty());
-        assertTrue(model.searchItems("lamp", "Dorm").isEmpty());
 
-        try
-        {
-            model.joinWaitlist(id, "Sajjad", 10501L);
-            fail("Claimed item should reject joins");
-        }
-        catch (IllegalStateException expected)
-        {
-            assertEquals(2, model.getItemSnapshot(id).getWaitingNames().size());
-        }
+        assertTrue(
+            model.searchItems("lamp", "Dorm").isEmpty());
 
-        try
-        {
-            model.passStudent(id, "Liam", 10501L);
-            fail("Claimed item should reject passes");
-        }
-        catch (IllegalStateException expected)
-        {
-            assertTrue(model.getItemSnapshot(id).isClaimed());
-        }
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.joinWaitlist(
+                id, "Sajjad", 10501L));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.passStudent(
+                id, "Liam", 10501L));
+
+        assertEquals(
+            2,
+            model.getItemSnapshot(id)
+                .getWaitingNames().size());
+
+        assertTrue(
+            model.getItemSnapshot(id).isClaimed());
     }
 
 
     /**
-     * Tests that an offer expires exactly at its deadline but not one
-     * millisecond earlier.
+     * Tests expiration exactly at the offer deadline.
+     *
+     * Students must not expire before the deadline,
+     * and removing the last student clears the timer.
      */
     @Test
     public void testExpireAtBoundaryAndToEmpty()
@@ -469,27 +479,37 @@ public class ReHomeModelTest
         model.joinWaitlist(id, "Liam", 10000L);
         model.joinWaitlist(id, "Luc", 10001L);
 
-        assertEquals(0, model.expireOffers(10999L));
+        assertEquals(
+            0,
+            model.expireOffers(10999L));
+
         assertEquals("Liam", model.peekNext(id));
 
-        assertEquals(1, model.expireOffers(11000L));
+        assertEquals(
+            1,
+            model.expireOffers(11000L));
+
         assertEquals("Luc", model.peekNext(id));
 
         assertEquals(
             12000L,
             model.getItemSnapshot(id).getOfferDeadlineMillis());
 
-        assertEquals(1, model.expireOffers(12000L));
+        assertEquals(
+            1,
+            model.expireOffers(12000L));
 
         assertNull(model.peekNext(id));
 
-        assertEquals(0L, model.getItemSnapshot(id).getOfferDeadlineMillis());
+        assertEquals(
+            0L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
     }
 
 
     /**
-     * Tests multiple expired offers and confirms that different items expire
-     * independently.
+     * Tests that late expiration checks process
+     * multiple expired offers across separate items.
      */
     @Test
     public void testExpireCatchUpAndIndependentItems()
@@ -502,19 +522,25 @@ public class ReHomeModelTest
         model.joinWaitlist(lamp, "A", 10000L);
         model.joinWaitlist(lamp, "B", 10000L);
         model.joinWaitlist(lamp, "C", 10000L);
+
         model.joinWaitlist(book, "D", 11500L);
 
-        assertEquals(2, model.expireOffers(12000L));
+        assertEquals(
+            2,
+            model.expireOffers(12000L));
 
         assertEquals("C", model.peekNext(lamp));
 
         assertEquals(
             13000L,
-            model.getItemSnapshot(lamp).getOfferDeadlineMillis());
+            model.getItemSnapshot(lamp)
+                .getOfferDeadlineMillis());
 
         assertEquals("D", model.peekNext(book));
 
-        assertEquals(2, model.expireOffers(13000L));
+        assertEquals(
+            2,
+            model.expireOffers(13000L));
 
         assertNull(model.peekNext(lamp));
         assertNull(model.peekNext(book));
@@ -522,8 +548,8 @@ public class ReHomeModelTest
 
 
     /**
-     * Tests that an expired student cannot claim another student's active
-     * offer.
+     * Tests that a student whose offer expired
+     * cannot claim another student's opportunity.
      */
     @Test
     public void testLateClaimIsStale()
@@ -535,25 +561,25 @@ public class ReHomeModelTest
         model.joinWaitlist(id, "Liam", 10000L);
         model.joinWaitlist(id, "Luc", 10000L);
 
-        try
-        {
-            model.claimItem(id, "Liam", 11000L);
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.claimItem(
+                id, "Liam", 11000L));
 
-            fail("Expired student should not claim");
-        }
-        catch (IllegalStateException expected)
-        {
-            assertFalse(model.getItemSnapshot(id).isClaimed());
+        assertFalse(
+            model.getItemSnapshot(id).isClaimed());
 
-            assertEquals("Luc", model.peekNext(id));
-        }
+        assertEquals("Luc", model.peekNext(id));
 
-        assertEquals("Luc", model.claimItem(id, "Luc", 11500L));
+        assertEquals(
+            "Luc",
+            model.claimItem(id, "Luc", 11500L));
     }
 
 
     /**
-     * Tests that invalid negative timestamps do not change the active offer.
+     * Tests that invalid timestamps are rejected
+     * without incorrectly modifying the waitlist.
      */
     @Test
     public void testInvalidClock()
@@ -564,295 +590,739 @@ public class ReHomeModelTest
 
         model.joinWaitlist(id, "Liam", 10000L);
 
-        try
-        {
-            model.expireOffers(-1L);
-            fail("Negative time should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals("Liam", model.peekNext(id));
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.expireOffers(-1L));
 
-        try
-        {
-            model.passStudent(id, "Liam", -1L);
-            fail("Negative time should fail");
-        }
-        catch (IllegalArgumentException expected)
-        {
-            assertEquals(
-                11000L,
-                model.getItemSnapshot(id).getOfferDeadlineMillis());
-        }
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.passStudent(
+                id, "Liam", -1L));
+
+        assertEquals("Liam", model.peekNext(id));
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
     }
 
 
     /**
-     * Creates a string containing a repeated character. Used to test maximum
-     * input lengths.
+     * Tests that available-item results are independent
+     * lists and cannot modify the model's item collection.
+     */
+    @Test
+    public void testAvailableItemsEmptyAndDefensiveResult()
+    {
+        ReHomeModel model = new ReHomeModel();
+
+        assertTrue(model.getAvailableItems().isEmpty());
+
+        int id = model.addItem("Lamp", "", "");
+
+        ArrayList<ItemSnapshot> results =
+            model.getAvailableItems();
+
+        results.clear();
+
+        assertEquals(
+            1,
+            model.getAvailableItems().size());
+
+        assertEquals(
+            id,
+            model.getAvailableItems().get(0).getId());
+    }
+
+
+    /**
+     * Tests additional invalid item creation cases,
+     * including overlong names, null fields, and
+     * invalid control characters.
+     */
+    @Test
+    public void testMoreAddItemBadInputs()
+    {
+        ReHomeModel model = new ReHomeModel();
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                repeat('a', 61), "", ""));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                "Lamp", null, ""));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                "Lamp", "", null));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.addItem(
+                "Lamp", "Bad" + (char)1, ""));
+
+        assertEquals(
+            1,
+            model.addItem("Book", "", ""));
+    }
+
+
+    /**
+     * Tests empty search filters and additional
+     * invalid filter values.
+     */
+    @Test
+    public void testMoreSearchBadInputs()
+    {
+        ReHomeModel model = new ReHomeModel();
+
+        model.addItem("Lamp", "", "Dorm");
+
+        assertEquals(
+            1,
+            model.searchItems("", "").size());
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.searchItems("", null));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.searchItems(
+                repeat('x', 201), ""));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.searchItems(
+                "", repeat('x', 31)));
+
+        assertEquals(
+            1,
+            model.getAvailableItems().size());
+    }
+
+
+    /**
+     * Tests invalid item IDs across the core model
+     * operations, including cancellation.
+     */
+    @Test
+    public void testBadItemIdsAcrossCoreMethods()
+    {
+        ReHomeModel model = new ReHomeModel();
+
+        model.addItem("Lamp", "", "");
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.getItemSnapshot(0));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.peekNext(-1));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.joinWaitlist(
+                99, "Liam", 100L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.passStudent(
+                99, "Liam", 100L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.claimItem(
+                99, "Liam", 100L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.cancelWaitlist(
+                99, "Liam", 100L));
+
+        assertEquals(
+            1,
+            model.getAvailableItems().size());
+    }
+
+
+    /**
+     * Tests malformed expected-front names and invalid
+     * timestamps across core model operations.
      *
-     * @param c
+     * The active waitlist must remain unchanged.
+     */
+    @Test
+    public void testMoreCoreMethodInvalidArguments()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.joinWaitlist(
+                id, "Luc", -1L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.passStudent(
+                id, null, 10001L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.claimItem(
+                id, "", 10001L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.claimItem(
+                id, "Liam", -1L));
+
+        assertEquals(
+            Arrays.asList("Liam"),
+            model.getItemSnapshot(id).getWaitingNames());
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests that claimed items reject further
+     * waitlist operations and cannot be claimed twice.
+     */
+    @Test
+    public void testClaimedItemRejectsFurtherOperations()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        assertEquals(
+            "Liam",
+            model.claimItem(id, "Liam", 10500L));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.peekNext(id));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.claimItem(
+                id, "Liam", 10600L));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.cancelWaitlist(
+                id, "Liam", 10600L));
+
+        assertEquals(
+            0,
+            model.expireOffers(50000L));
+
+        assertTrue(
+            model.getItemSnapshot(id).isClaimed());
+    }
+
+
+    /**
+     * Tests canceling a middle student with different
+     * capitalization and surrounding whitespace.
+     *
+     * The remaining FIFO order and active deadline
+     * must not change.
+     */
+    @Test
+    public void testCancelMiddlePreservesOrderAndDeadline()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+        model.joinWaitlist(id, "Luc", 10001L);
+        model.joinWaitlist(id, "Tayshaun", 10002L);
+
+        assertTrue(
+            model.cancelWaitlist(
+                id, "  lUC  ", 10500L));
+
+        assertEquals(
+            Arrays.asList("Liam", "Tayshaun"),
+            model.getItemSnapshot(id).getWaitingNames());
+
+        assertEquals("Liam", model.peekNext(id));
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests canceling the front student.
+     *
+     * The new front student must receive a complete
+     * new offer window.
+     */
+    @Test
+    public void testCancelFrontRestartsDeadline()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+        model.joinWaitlist(id, "Luc", 10001L);
+
+        assertTrue(
+            model.cancelWaitlist(
+                id, "Liam", 10999L));
+
+        assertEquals("Luc", model.peekNext(id));
+
+        assertEquals(
+            11999L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+
+        assertEquals(
+            0,
+            model.expireOffers(11000L));
+    }
+
+
+    /**
+     * Tests canceling the last student in a waitlist
+     * and adding a replacement student afterward.
+     *
+     * The current offer deadline must remain unchanged.
+     */
+    @Test
+    public void testCancelTailAndRequeue()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+        model.joinWaitlist(id, "Luc", 10001L);
+        model.joinWaitlist(id, "Tayshaun", 10002L);
+
+        assertTrue(
+            model.cancelWaitlist(
+                id, "Tayshaun", 10400L));
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+
+        model.joinWaitlist(id, "Sajjad", 10500L);
+
+        assertEquals(
+            Arrays.asList("Liam", "Luc", "Sajjad"),
+            model.getItemSnapshot(id).getWaitingNames());
+    }
+
+
+    /**
+     * Tests canceling the only waiting student.
+     *
+     * The deadline must clear and the queue
+     * must remain usable for another request.
+     */
+    @Test
+    public void testCancelOnlyStudentAndRejoin()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        assertTrue(
+            model.cancelWaitlist(
+                id, "Liam", 10500L));
+
+        assertNull(model.peekNext(id));
+
+        assertEquals(
+            0L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+
+        model.joinWaitlist(id, "Liam", 10600L);
+
+        assertEquals(
+            11600L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests canceling nonexistent students from
+     * empty and nonempty waitlists.
+     *
+     * The queue and deadline should remain unchanged.
+     */
+    @Test
+    public void testCancelMissingAndEmptyWaitlist()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        assertFalse(
+            model.cancelWaitlist(
+                id, "Missing", 10000L));
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        assertFalse(
+            model.cancelWaitlist(
+                id, "Luc", 10100L));
+
+        assertEquals(
+            Arrays.asList("Liam"),
+            model.getItemSnapshot(id).getWaitingNames());
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests invalid cancellation names and timestamps.
+     *
+     * Invalid cancellation requests must not remove
+     * students or modify the active offer deadline.
+     */
+    @Test
+    public void testCancelInvalidTextAndTime()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        String[] invalidNames = {
+            "",
+            "  ",
+            null,
+            repeat('n', 61),
+            "Luc\nOther",
+            "Bad" + (char)7
+        };
+
+        for (String name : invalidNames)
+        {
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> model.cancelWaitlist(
+                    id, name, 10500L));
+        }
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.cancelWaitlist(
+                id, "Liam", -1L));
+
+        assertEquals(
+            Arrays.asList("Liam"),
+            model.getItemSnapshot(id).getWaitingNames());
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests canceling a request after its offer
+     * deadline has already expired.
+     *
+     * The expired student cannot remove the
+     * next student's active offer.
+     */
+    @Test
+    public void testCancelAfterExpiration()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+        model.joinWaitlist(id, "Luc", 10001L);
+
+        assertFalse(
+            model.cancelWaitlist(
+                id, "Liam", 11000L));
+
+        assertEquals("Luc", model.peekNext(id));
+
+        assertEquals(
+            12000L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests that canceling a request on one listing
+     * does not affect another listing's queue.
+     */
+    @Test
+    public void testCancelIndependentListings()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int a = model.addItem("Lamp", "", "");
+        int b = model.addItem("Book", "", "");
+
+        model.joinWaitlist(a, "Liam", 10000L);
+        model.joinWaitlist(a, "Luc", 10001L);
+        model.joinWaitlist(b, "Luc", 10000L);
+
+        assertTrue(
+            model.cancelWaitlist(
+                a, "Luc", 10500L));
+
+        assertEquals(
+            Arrays.asList("Liam"),
+            model.getItemSnapshot(a).getWaitingNames());
+
+        assertEquals(
+            Arrays.asList("Luc"),
+            model.getItemSnapshot(b).getWaitingNames());
+    }
+
+
+    /**
+     * Tests the final project's no-show recovery feature.
+     *
+     * When the claimant does not pick up an item,
+     * the item becomes available again and the next
+     * student moves to the front of the FIFO waitlist.
+     */
+    @Test
+    public void testNoShowReopensItemAndAdvancesFIFO()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem(
+            "Lamp", "Bright", "Dorm");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+        model.joinWaitlist(id, "Luc", 10010L);
+        model.joinWaitlist(id, "Tayshaun", 10020L);
+
+        model.claimItem(id, "Liam", 10500L);
+
+        assertEquals(
+            "Liam",
+            model.recordPickup(id, false, 10600L));
+
+        assertFalse(
+            model.getItemSnapshot(id).isClaimed());
+
+        assertFalse(
+            model.getItemSnapshot(id).isPickupConfirmed());
+
+        assertEquals(
+            Arrays.asList("Luc", "Tayshaun"),
+            model.getItemSnapshot(id).getWaitingNames());
+
+        assertEquals(
+            11600L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+
+        assertEquals(
+            1,
+            model.getAvailableItems().size());
+
+        assertEquals("Luc", model.peekNext(id));
+    }
+
+
+    /**
+     * Tests successful pickup confirmation.
+     *
+     * Once pickup is confirmed, the listing
+     * must remain claimed and unavailable.
+     * Additional pickup updates are rejected.
+     */
+    @Test
+    public void testSuccessfulPickupIsFinal()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "Dorm");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        model.claimItem(id, "Liam", 10100L);
+
+        assertEquals(
+            "Liam",
+            model.recordPickup(id, true, 10200L));
+
+        assertTrue(
+            model.getItemSnapshot(id).isPickupConfirmed());
+
+        assertTrue(
+            model.getItemSnapshot(id).isClaimed());
+
+        assertTrue(
+            model.getAvailableItems().isEmpty());
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.recordPickup(
+                id, false, 10300L));
+    }
+
+
+    /**
+     * Tests a no-show when no other students
+     * are waiting for the item.
+     *
+     * The listing must become available again,
+     * clear its deadline, and accept new requests.
+     */
+    @Test
+    public void testNoShowOnlyStudentThenRejoin()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "Dorm");
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        model.claimItem(id, "Liam", 10100L);
+
+        model.recordPickup(id, false, 10200L);
+
+        assertTrue(
+            model.getItemSnapshot(id)
+                .getWaitingNames().isEmpty());
+
+        assertEquals(
+            0L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+
+        model.joinWaitlist(id, "Luc", 10400L);
+
+        assertEquals("Luc", model.peekNext(id));
+
+        assertEquals(
+            11400L,
+            model.getItemSnapshot(id).getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Tests invalid pickup operations.
+     *
+     * Unclaimed items, unknown IDs, and invalid
+     * timestamps must be rejected without
+     * changing a valid claimed item's state.
+     */
+    @Test
+    public void testInvalidPickupArgumentsAndState()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int id = model.addItem("Lamp", "", "Dorm");
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> model.recordPickup(
+                id, false, 1000L));
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.recordPickup(
+                999, false, 1000L));
+
+        model.joinWaitlist(id, "Liam", 10000L);
+
+        model.claimItem(id, "Liam", 10100L);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> model.recordPickup(
+                id, false, -1L));
+
+        assertTrue(
+            model.getItemSnapshot(id).isClaimed());
+
+        assertEquals(
+            Arrays.asList("Liam"),
+            model.getItemSnapshot(id).getWaitingNames());
+    }
+
+
+    /**
+     * Tests that a no-show on one listing does
+     * not affect another item's waiting students
+     * or offer deadline.
+     */
+    @Test
+    public void testNoShowIndependentListings()
+    {
+        ReHomeModel model = new ReHomeModel(1000L);
+
+        int lamp = model.addItem("Lamp", "", "Dorm");
+        int book = model.addItem("Book", "", "Books");
+
+        model.joinWaitlist(lamp, "Liam", 10000L);
+        model.joinWaitlist(book, "Luc", 10000L);
+
+        model.claimItem(lamp, "Liam", 10100L);
+
+        model.recordPickup(lamp, false, 10200L);
+
+        assertEquals("Luc", model.peekNext(book));
+
+        assertEquals(
+            11000L,
+            model.getItemSnapshot(book)
+                .getOfferDeadlineMillis());
+    }
+
+
+    /**
+     * Creates a string containing a character
+     * repeated a specified number of times.
+     *
+     * This helper is used to generate overlong
+     * input values for validation tests.
+     *
+     * @param character
      *            the character to repeat
      * @param count
      *            the number of repetitions
-     * @return the generated string
+     * @return a string containing the repeated character
      */
-    private String repeat(char c, int count)
+    private String repeat(char character, int count)
     {
         StringBuilder builder = new StringBuilder();
 
         for (int i = 0; i < count; i++)
         {
-            builder.append(c);
+            builder.append(character);
         }
 
         return builder.toString();
     }
-    
-    
-    /**
-     * Tests canceling a middle student without changing
-     * FIFO order or resetting the front student's deadline.
-     */
-    @Test
-    public void testCancelMiddlePreservesOrderAndDeadline() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-        model.joinWaitlist(id, "Luc", 10001L);
-        model.joinWaitlist(id, "Tayshaun", 10002L);
-    
-        assertTrue(model.cancelWaitlist(id, "  lUC  ", 10500L));
-    
-        assertEquals(
-            Arrays.asList("Liam", "Tayshaun"),
-            model.getItemSnapshot(id).getWaitingNames());
-    
-        assertEquals("Liam", model.peekNext(id));
-        assertEquals(11000L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    }
-    
-    /**
-     * Tests canceling the front student.
-     * The next student receives a full new offer window.
-     */
-    @Test
-    public void testCancelFrontRestartsDeadline() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-        model.joinWaitlist(id, "Luc", 10001L);
-    
-        assertTrue(model.cancelWaitlist(id, "Liam", 10999L));
-    
-        assertEquals("Luc", model.peekNext(id));
-        assertEquals(11999L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    
-        assertEquals(0, model.expireOffers(11000L));
-    }
-    
-    /**
-     * Tests canceling the tail and adding another student.
-     * The current student's deadline must not change.
-     */
-    @Test
-    public void testCancelTailAndRequeue() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-        model.joinWaitlist(id, "Luc", 10001L);
-        model.joinWaitlist(id, "Tayshaun", 10002L);
-    
-        assertTrue(model.cancelWaitlist(
-            id, "Tayshaun", 10400L));
-    
-        assertEquals(11000L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    
-        model.joinWaitlist(id, "Sajjad", 10500L);
-    
-        assertEquals(
-            Arrays.asList("Liam", "Luc", "Sajjad"),
-            model.getItemSnapshot(id).getWaitingNames());
-    }
-    
-    /**
-     * Tests canceling the only waiting student.
-     * The deadline clears and the queue can be reused.
-     */
-    @Test
-    public void testCancelOnlyStudentAndRejoin() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-    
-        assertTrue(model.cancelWaitlist(id, "Liam", 10500L));
-    
-        assertNull(model.peekNext(id));
-        assertEquals(0L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    
-        model.joinWaitlist(id, "Luc", 10600L);
-    
-        assertEquals("Luc", model.peekNext(id));
-        assertEquals(11600L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    }
-    
-    /**
-     * Tests canceling a name that is not on the waitlist.
-     * The queue and deadline must remain unchanged.
-     */
-    @Test
-    public void testCancelMissingAndEmptyWaitlist() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        assertFalse(model.cancelWaitlist(
-            id, "Missing", 10000L));
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-    
-        assertFalse(model.cancelWaitlist(
-            id, "Luc", 10100L));
-    
-        assertEquals(
-            Arrays.asList("Liam"),
-            model.getItemSnapshot(id).getWaitingNames());
-    
-        assertEquals(11000L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    }
-    
-    /**
-     * Tests invalid cancellation arguments.
-     * Errors must not modify the existing waitlist.
-     */
-    @Test
-    public void testCancelInvalidArguments() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-    
-        String[] invalidNames = {
-            "",
-            "   ",
-            null,
-            repeat('x', 61),
-            "Luc\nOther",
-            "Bad\tName"
-        };
-    
-        for (String name : invalidNames) {
-            assertThrows(
-                IllegalArgumentException.class,
-                () -> model.cancelWaitlist(id, name, 10500L));
-        }
-    
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> model.cancelWaitlist(id, "Liam", -1L));
-    
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> model.cancelWaitlist(999, "Liam", 10500L));
-    
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> model.cancelWaitlist(0, "Liam", 10500L));
-    
-        assertEquals(
-            Arrays.asList("Liam"),
-            model.getItemSnapshot(id).getWaitingNames());
-    
-        assertEquals(11000L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    }
-    
-    /**
-     * Tests cancellation after a student's offer expired.
-     * An expired student cannot remove the next student.
-     */
-    @Test
-    public void testCancelAfterExpiration() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-        model.joinWaitlist(id, "Luc", 10001L);
-    
-        assertFalse(model.cancelWaitlist(
-            id, "Liam", 11000L));
-    
-        assertEquals("Luc", model.peekNext(id));
-    
-        assertEquals(
-            Arrays.asList("Luc"),
-            model.getItemSnapshot(id).getWaitingNames());
-    
-        assertEquals(12000L,
-            model.getItemSnapshot(id).getOfferDeadlineMillis());
-    }
-    
-    /**
-     * Tests that canceling a request on one item
-     * does not affect another item's waitlist.
-     */
-    @Test
-    public void testCancelIndependentListings() {
-        ReHomeModel model = new ReHomeModel(1000L);
-    
-        int lamp = model.addItem("Lamp", "", "");
-        int book = model.addItem("Book", "", "");
-    
-        model.joinWaitlist(lamp, "Liam", 10000L);
-        model.joinWaitlist(lamp, "Luc", 10001L);
-        model.joinWaitlist(book, "Luc", 10000L);
-    
-        assertTrue(model.cancelWaitlist(
-            lamp, "Luc", 10500L));
-    
-        assertEquals(
-            Arrays.asList("Liam"),
-            model.getItemSnapshot(lamp).getWaitingNames());
-    
-        assertEquals(
-            Arrays.asList("Luc"),
-            model.getItemSnapshot(book).getWaitingNames());
-    }
-    
-    /**
-     * Tests that cancellation is rejected after an item
-     * has been claimed, without modifying its queue.
-     */
-    @Test
-    public void testCancelClaimedItem() {
-        ReHomeModel model = new ReHomeModel(1000L);
-        int id = model.addItem("Lamp", "", "");
-    
-        model.joinWaitlist(id, "Liam", 10000L);
-        model.joinWaitlist(id, "Luc", 10001L);
-    
-        model.claimItem(id, "Liam", 10500L);
-    
-        assertThrows(
-            IllegalStateException.class,
-            () -> model.cancelWaitlist(id, "Luc", 10600L));
-    
-        assertTrue(model.getItemSnapshot(id).isClaimed());
-    
-        assertEquals(
-            Arrays.asList("Liam", "Luc"),
-            model.getItemSnapshot(id).getWaitingNames());
-    }
-
-    
 }
