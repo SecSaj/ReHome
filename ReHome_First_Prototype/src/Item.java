@@ -1,84 +1,64 @@
 
 /**
- * Represents a donated item in the ReHome application. Each item stores its
- * listing information, claim status, waitlist of students, and deadline for the
- * current offer. The ReHomeModel class manages changes to an item's state.
+ * Internal model data for one free item and its waiting students. Only
+ * ReHomeModel changes an Item's queue, status, or deadline.
  */
 class Item
 {
-
-    /**
-     * The unique identification number assigned to this item.
-     */
+    /** Permanent numeric identifier for the listing. */
     final int id;
 
-    /**
-     * The name of the donated item.
-     */
+    /** Validated item name. */
     final String name;
 
-    /**
-     * A short description of the item's condition or details.
-     */
+    /** Optional item description. */
     final String description;
 
-    /**
-     * The category that the item belongs to.
-     */
+    /** Optional item category. */
     final String category;
 
-    /**
-     * The FIFO queue containing student names in the order they requested the
-     * item.
-     */
+    /** FIFO students awaiting this listing. */
     final LinkedQueue<String> waitlist;
 
-    /**
-     * Indicates whether a student has claimed this item. True means the item is
-     * no longer available.
-     */
+    /** Whether the current offer was accepted as a claim. */
     boolean claimed;
 
-    /**
-     * The expiration time of the current student's offer, measured in
-     * milliseconds. A value of zero means no active offer exists.
-     */
+    /** Whether a donor verified successful pickup. */
+    boolean pickupConfirmed;
+
+    /** Epoch-millisecond deadline, or zero if no offer is active. */
     long offerDeadlineMillis;
 
     /**
-     * Creates a new item with an empty waiting list. The item starts as
-     * available with no active offer.
+     * Creates an unclaimed listing with an empty FIFO waitlist and no deadline.
+     * The model validates all supplied values before calling this constructor.
      *
      * @param id
-     *            the item's unique identification number
+     *            stable numeric listing ID
      * @param name
-     *            the name of the donated item
+     *            validated item name
      * @param description
-     *            a short description of the item
+     *            validated optional description
      * @param category
-     *            the category of the item
+     *            validated optional category
      */
     Item(int id, String name, String description, String category)
     {
-
         this.id = id;
         this.name = name;
         this.description = description;
         this.category = category;
-
-        waitlist = new LinkedQueue<String>();
-
-        claimed = false;
-        offerDeadlineMillis = 0;
+        this.waitlist = new LinkedQueue<String>();
+        this.claimed = false;
+        this.pickupConfirmed = false;
+        this.offerDeadlineMillis = 0L;
     }
 
 
     /**
-     * Creates a snapshot containing the item's current information and a copy
-     * of its waiting list. The snapshot prevents other classes from directly
-     * modifying the item's actual queue.
+     * Produces a read-only representation of the current item state.
      *
-     * @return an ItemSnapshot containing the item's current information
+     * @return a snapshot containing a copy of the waitlist names
      */
     ItemSnapshot snapshot()
     {
@@ -88,6 +68,7 @@ class Item
             description,
             category,
             claimed,
+            pickupConfirmed,
             offerDeadlineMillis,
             waitlist.toList());
     }
