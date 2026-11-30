@@ -213,14 +213,6 @@ At the end of D4, waitlist cancellation was implemented, while pickup confirmati
 - The console supports repeated invalid numeric and text input without ending the session.
 - The final JUnit 5 suite was run in Eclipse and showed **65/65 tests passing**.
 
-### Remaining Submission Checks
-
-1. Run a full manual console demonstration and verify menu option 9 behaves as expected.
-2. Take a screenshot showing the green **65/65** JUnit result.
-3. Review the final demo slides and any other deliverables required by the assignment.
-4. Confirm final team attribution, including who made or reviewed the D5 changes.
-5. Export the Eclipse project to a ZIP and verify it includes the source files, test files, and this README.
-
 ### Stretch Goals: Implemented vs. Not Implemented
 
 **Implemented in the final build:** pickup confirmation and no-show recovery. The D4 cancellation feature and the five-minute timer are also retained.
