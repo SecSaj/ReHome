@@ -1,38 +1,60 @@
+
 import java.util.ArrayList;
 
 /**
- * Stores a read-only snapshot of a ReHome item. A snapshot contains copies of
- * item information and waiting student names at one point in time. Modifying a
- * list returned by this class does not modify the actual model or waitlist.
+ * Represents a read-only snapshot of an item's information in the ReHome
+ * application. The controller and console use this class to display item
+ * details without directly accessing or modifying the actual Item or its linked
+ * FIFO waitlist.
  */
 public class ItemSnapshot
 {
-
+    /** The item's permanent identification number. */
     private final int id;
+
+    /** The name of the donated item. */
     private final String name;
+
+    /** The description of the item. */
     private final String description;
+
+    /** The category assigned to the item. */
     private final String category;
+
+    /** Whether a student has claimed the item. */
     private final boolean claimed;
+
+    /** Whether the donor has confirmed pickup. */
+    private final boolean pickupConfirmed;
+
+    /** The deadline for the current offer in milliseconds. */
     private final long offerDeadlineMillis;
+
+    /** An independent copy of the item's waiting students. */
     private final ArrayList<String> waitingNames;
 
     /**
-     * Creates a snapshot containing item information.
+     * Creates a snapshot containing the item's current information and an
+     * independent copy of its waitlist. Changes to the returned waiting-name
+     * list do not affect the original linked queue.
      *
      * @param id
-     *            the item's unique identification number
+     *            the item's permanent identification number
      * @param name
-     *            the item's name
+     *            the name of the item
      * @param description
-     *            the item's description
+     *            the description of the item
      * @param category
-     *            the item's category
+     *            the category of the item
      * @param claimed
      *            whether the item has been claimed
+     * @param pickupConfirmed
+     *            whether pickup has been confirmed
      * @param offerDeadlineMillis
-     *            the active offer deadline, or zero if no offer is active
+     *            the current deadline in milliseconds, or zero if no offer is
+     *            active
      * @param waitingNames
-     *            the students waiting for the item
+     *            the students waiting in FIFO order
      */
     ItemSnapshot(
         int id,
@@ -40,23 +62,23 @@ public class ItemSnapshot
         String description,
         String category,
         boolean claimed,
+        boolean pickupConfirmed,
         long offerDeadlineMillis,
         ArrayList<String> waitingNames)
     {
-
         this.id = id;
         this.name = name;
         this.description = description;
         this.category = category;
         this.claimed = claimed;
+        this.pickupConfirmed = pickupConfirmed;
         this.offerDeadlineMillis = offerDeadlineMillis;
-
         this.waitingNames = new ArrayList<String>(waitingNames);
     }
 
 
     /**
-     * Returns the item's unique ID.
+     * Returns the item's permanent identification number.
      *
      * @return the item ID
      */
@@ -67,7 +89,7 @@ public class ItemSnapshot
 
 
     /**
-     * Returns the item's name.
+     * Returns the name of the item.
      *
      * @return the item name
      */
@@ -80,7 +102,7 @@ public class ItemSnapshot
     /**
      * Returns the item's description.
      *
-     * @return the item description
+     * @return the description, which may be empty
      */
     public String getDescription()
     {
@@ -91,7 +113,7 @@ public class ItemSnapshot
     /**
      * Returns the item's category.
      *
-     * @return the item category
+     * @return the category, which may be empty
      */
     public String getCategory()
     {
@@ -100,9 +122,9 @@ public class ItemSnapshot
 
 
     /**
-     * Determines whether the item has been claimed.
+     * Checks whether the item has been claimed.
      *
-     * @return true if claimed; false otherwise
+     * @return true if claimed, false otherwise
      */
     public boolean isClaimed()
     {
@@ -111,9 +133,20 @@ public class ItemSnapshot
 
 
     /**
-     * Returns the deadline for the active offer.
+     * Checks whether the donor has confirmed successful pickup of the item.
      *
-     * @return the deadline in milliseconds, or zero if no active offer exists
+     * @return true if pickup is confirmed, false otherwise
+     */
+    public boolean isPickupConfirmed()
+    {
+        return pickupConfirmed;
+    }
+
+
+    /**
+     * Returns the deadline for the current offer.
+     *
+     * @return the deadline in milliseconds, or zero if no offer is active
      */
     public long getOfferDeadlineMillis()
     {
@@ -122,10 +155,11 @@ public class ItemSnapshot
 
 
     /**
-     * Returns a copy of the waiting student names. The students appear in FIFO
-     * order.
+     * Returns an independent copy of the students waiting for the item in FIFO
+     * order. Modifying the returned list does not affect the original item or
+     * its linked queue.
      *
-     * @return a new ArrayList containing waiting names
+     * @return a copy of the waiting student names
      */
     public ArrayList<String> getWaitingNames()
     {
