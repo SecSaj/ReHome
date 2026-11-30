@@ -1,36 +1,47 @@
+
 import java.util.ArrayList;
 import java.util.NoSuchElementException;
 import java.util.Timer;
 import java.util.TimerTask;
 
 /**
- * Connects the ReHome console view to the model. The controller responds to
- * menu selections, calls model methods, and displays the results. It also owns
- * a timer that periodically checks whether waiting students' offers have
- * expired. The model determines which offers expire.
+ * Connects user actions from the console view to the
+ * ReHome model.
+ *
+ * The controller handles menu selections, calls model
+ * methods, and displays results through ConsoleView.
+ * It does not directly modify item data or linked queues.
+ *
+ * A background Timer checks for expired offers while
+ * the console is waiting for user input.
  */
 public class ReHomeController
 {
-
+    /** The model containing all items and waitlists. */
     private final ReHomeModel model;
+
+    /** The console interface used for input and output. */
     private final ConsoleView view;
 
+    /** Background timer used to check expired offers. */
     private Timer expiryTimer;
+
+    /** Whether the main menu should continue running. */
     private boolean running;
 
+
     /**
-     * Creates a controller with its model and view.
+     * Creates a controller connecting the model and view.
      *
      * @param model
-     *            the ReHome model
+     *            the model managing items and waitlists
      * @param view
      *            the console interface
      * @throws IllegalArgumentException
-     *             if either dependency is null
+     *             if either argument is null
      */
     public ReHomeController(ReHomeModel model, ConsoleView view)
     {
-
         if (model == null || view == null)
         {
             throw new IllegalArgumentException(
@@ -43,10 +54,14 @@ public class ReHomeController
 
 
     /**
-     * Starts the timer and displays the main menu. Menu selections are
-     * processed until the user quits or the input source is exhausted. The
-     * timer checks for expired offers every second, even when the console is
-     * waiting for user input.
+     * Starts the automatic offer timer and processes
+     * menu selections until the user quits.
+     *
+     * The timer checks for expired offers every second.
+     * It updates model state without printing into
+     * the console while the user is typing.
+     *
+     * The timer is canceled when the application exits.
      */
     public void run()
     {
@@ -54,7 +69,8 @@ public class ReHomeController
 
         expiryTimer = new Timer("ReHome offer timer", true);
 
-        expiryTimer.scheduleAtFixedRate(new TimerTask() {
+        expiryTimer.scheduleAtFixedRate(new TimerTask()
+        {
             @Override
             public void run()
             {
@@ -86,11 +102,15 @@ public class ReHomeController
                         break;
 
                     case 3:
-                        onSearch(view.readKeyword(), view.readCategory());
+                        onSearch(
+                            view.readKeyword(),
+                            view.readCategory());
                         break;
 
                     case 4:
-                        onJoin(view.readItemId(), view.readStudentName());
+                        onJoin(
+                            view.readItemId(),
+                            view.readStudentName());
                         break;
 
                     case 5:
@@ -98,26 +118,40 @@ public class ReHomeController
                         break;
 
                     case 6:
-                        onPass(view.readItemId(), view.readExpectedFront());
+                        onPass(
+                            view.readItemId(),
+                            view.readExpectedFront());
                         break;
-
 
                     case 7:
-                        onClaim(view.readItemId(), view.readExpectedFront());
+                        onClaim(
+                            view.readItemId(),
+                            view.readExpectedFront());
                         break;
-                        
+
                     case 8:
-                        onCancel(view.readItemId(), view.readStudentName());
+                        onCancel(
+                            view.readItemId(),
+                            view.readStudentName());
                         break;
+
+                    case 9:
+                        onRecordPickup(
+                            view.readItemId(),
+                            view.readPickupCompleted());
+                        break;
+
                     default:
-                        view.showError("Choose a menu option from 0 to 8.");
+                        view.showError(
+                            "Choose a menu option from 0 to 9.");
                         break;
                 }
             }
         }
         catch (NoSuchElementException exception)
         {
-            view.showMessage("Input ended. Exiting ReHome.");
+            view.showMessage(
+                "Input ended. Exiting ReHome.");
         }
         finally
         {
@@ -127,24 +161,28 @@ public class ReHomeController
 
 
     /**
-     * Attempts to add a donated item. The model validates the provided
-     * information. Any validation error is displayed to the user.
+     * Adds a new donated item through the model.
+     *
+     * Displays the new item's identification number
+     * or an appropriate validation error.
      *
      * @param name
-     *            the item name
+     *            the name of the donated item
      * @param description
-     *            the item description
+     *            the optional item description
      * @param category
-     *            the item category
+     *            the optional item category
      */
-    public void onAddItem(String name, String description, String category)
+    public void onAddItem(
+        String name, String description, String category)
     {
-
         try
         {
-            int id = model.addItem(name, description, category);
+            int id = model.addItem(
+                name, description, category);
 
-            view.showMessage("Added item #" + id + ".");
+            view.showMessage(
+                "Added item #" + id + ".");
         }
         catch (IllegalArgumentException exception)
         {
@@ -154,8 +192,10 @@ public class ReHomeController
 
 
     /**
-     * Displays all currently available items. Expired offers are checked before
-     * displaying the latest item information.
+     * Displays all currently available items.
+     *
+     * Processes expired offers before retrieving
+     * item snapshots from the model.
      */
     public void onViewItems()
     {
@@ -166,16 +206,18 @@ public class ReHomeController
 
 
     /**
-     * Searches the catalog using a keyword and category.
+     * Searches available items using a keyword and category.
+     *
+     * Displays matching items or an error message
+     * if the search parameters are invalid.
      *
      * @param keyword
-     *            the search keyword
+     *            the keyword to search for
      * @param category
-     *            the optional category filter
+     *            the category used to filter results
      */
     public void onSearch(String keyword, String category)
     {
-
         try
         {
             model.expireOffers(System.currentTimeMillis());
@@ -200,22 +242,28 @@ public class ReHomeController
 
 
     /**
-     * Adds a student to an item's waitlist. The student is added at the back of
-     * the queue. The controller then displays the current front.
+     * Adds a student to an item's waitlist.
+     *
+     * The model determines whether the request is
+     * valid and adds the student in FIFO order.
+     * The controller then displays the queue position.
      *
      * @param itemId
-     *            the item's unique ID
+     *            the ID of the requested item
      * @param studentName
-     *            the student's name
+     *            the name of the student joining
      */
     public void onJoin(int itemId, String studentName)
     {
-
         try
         {
-            model.joinWaitlist(itemId, studentName, System.currentTimeMillis());
+            model.joinWaitlist(
+                itemId,
+                studentName,
+                System.currentTimeMillis());
 
-            ItemSnapshot snapshot = model.getItemSnapshot(itemId);
+            ItemSnapshot snapshot =
+                model.getItemSnapshot(itemId);
 
             view.showMessage(
                 "Joined item #" + itemId + ". Position: "
@@ -234,84 +282,104 @@ public class ReHomeController
     }
 
 
-
     /**
-     * Displays the next student and the current waitlist.
+     * Displays the student currently at the front
+     * of an item's waitlist.
      *
-     * <p>Retrieves a fresh snapshot from the model so the
-     * view always reflects the latest queue state.
-     * The controller does not store a separate waitlist.</p>
+     * The controller processes expired offers and
+     * obtains a fresh item snapshot before displaying
+     * the student, remaining time, and FIFO order.
      *
-     * @param itemId the ID of the selected item
+     * The view does not store a separate copy of
+     * the model's waitlist.
+     *
+     * @param itemId
+     *            the ID of the selected item
      */
-    public void onShowNext(int itemId) {
-        try {
+    public void onShowNext(int itemId)
+    {
+        try
+        {
             long now = System.currentTimeMillis();
-            
-            // Process any expired offers before displaying.
+
             model.expireOffers(now);
-        
-            // Get the current item information.
+
             ItemSnapshot snapshot =
                 model.getItemSnapshot(itemId);
 
-            if (snapshot.isClaimed()) {
+            if (snapshot.isClaimed())
+            {
                 view.showError(
                     "Item unavailable: already claimed.");
             }
-            else {
+            else if (snapshot.getWaitingNames().isEmpty())
+            {
+                view.showNext(null, 0L);
+
+                view.showWaitlist(
+                    snapshot.getWaitingNames());
+            }
+            else
+            {
                 ArrayList<String> waitingNames =
                     snapshot.getWaitingNames();
 
-                if (waitingNames.isEmpty()) {
-                    view.showNext(null, 0);
+                String front = waitingNames.get(0);
+
+                long deadline =
+                    snapshot.getOfferDeadlineMillis();
+
+                long millisecondsLeft =
+                    Math.max(0L, deadline - now);
+
+                long secondsLeft =
+                    millisecondsLeft / 1000L;
+
+                if (millisecondsLeft % 1000L != 0)
+                {
+                    secondsLeft++;
                 }
-                else {
-                    String front = waitingNames.get(0);
 
-                    long deadline =
-                        snapshot.getOfferDeadlineMillis();
+                view.showNext(front, secondsLeft);
 
-                    long millisecondsLeft =
-                        Math.max(0L, deadline - now);
-
-                    long secondsLeft =
-                        (millisecondsLeft + 999L) / 1000L;
-                    
-                    view.showNext(front, secondsLeft);
-                }
-                
-                // Display the full current wait list.
                 view.showWaitlist(waitingNames);
             }
         }
-        catch (IllegalArgumentException exception) {
+        catch (IllegalArgumentException exception)
+        {
             view.showError(exception.getMessage());
         }
-        catch (IllegalStateException exception) {
+        catch (IllegalStateException exception)
+        {
             view.showError(exception.getMessage());
         }
     }
 
 
     /**
-     * Records that the current front student has passed. The model validates
-     * that the supplied student is still the actual front before removing them.
+     * Records when the current student passes on an item.
+     *
+     * The model verifies that the expected student
+     * is still at the front of the waitlist.
+     * After a successful pass, the next student
+     * and remaining waitlist are displayed.
      *
      * @param itemId
-     *            the item's unique ID
+     *            the ID of the selected item
      * @param expectedFront
-     *            the expected front student's name
+     *            the name of the student passing
      */
     public void onPass(int itemId, String expectedFront)
     {
-
         try
         {
-            String passed = model
-                .passStudent(itemId, expectedFront, System.currentTimeMillis());
+            String passed = model.passStudent(
+                itemId,
+                expectedFront,
+                System.currentTimeMillis());
 
-            view.showMessage(passed + " passed on item #" + itemId + ".");
+            view.showMessage(
+                passed + " passed on item #" + itemId + ".");
 
             onShowNext(itemId);
         }
@@ -327,24 +395,31 @@ public class ReHomeController
 
 
     /**
-     * Records a successful claim by the current front student. A valid claim
-     * marks the item unavailable.
+     * Records a claim by the current front student.
+     *
+     * The model validates the student's position
+     * and marks the item unavailable.
+     *
+     * The waitlist remains stored so the item can
+     * be offered to another student if pickup fails.
      *
      * @param itemId
-     *            the item's unique ID
+     *            the ID of the selected item
      * @param expectedFront
-     *            the expected front student's name
+     *            the name of the student claiming
      */
     public void onClaim(int itemId, String expectedFront)
     {
-
         try
         {
-            String claimant = model
-                .claimItem(itemId, expectedFront, System.currentTimeMillis());
+            String claimant = model.claimItem(
+                itemId,
+                expectedFront,
+                System.currentTimeMillis());
 
             view.showMessage(
-                "Item #" + itemId + " claimed by " + claimant + ".");
+                "Item #" + itemId
+                    + " claimed by " + claimant + ".");
         }
         catch (IllegalArgumentException exception)
         {
@@ -358,47 +433,120 @@ public class ReHomeController
 
 
     /**
-     * Cancels a student's request for an item.
+     * Cancels a student's request from an item's waitlist.
      *
-     * <p>The controller passes the cancellation request to
-     * the model and displays the result. It does not directly
-     * modify the linked queue.</p>
+     * The controller sends the request to the model,
+     * which removes the student while preserving FIFO order.
      *
-     * @param itemId the ID of the selected item
-     * @param studentName the name of the student canceling
+     * After cancellation, the controller displays
+     * the updated waitlist and current front student.
+     *
+     * @param itemId
+     *            the ID of the selected item
+     * @param studentName
+     *            the name of the student canceling
      */
-    public void onCancel(int itemId, String studentName) {
-        try {
+    public void onCancel(int itemId, String studentName)
+    {
+        try
+        {
             boolean removed = model.cancelWaitlist(
-                itemId, studentName, System.currentTimeMillis());
-            
-            if (removed) {
+                itemId,
+                studentName,
+                System.currentTimeMillis());
+
+            if (removed)
+            {
                 view.showMessage(
-                    "Cancelled request for " + studentName.trim()
-                    + " from item #" + itemId + ".");
+                    "Cancelled request for "
+                        + studentName.trim()
+                        + " from item #" + itemId + ".");
             }
-            else {
+            else
+            {
                 view.showMessage(
                     "That student is not waiting for item #"
                         + itemId + ".");
             }
 
-            // Display the updated front student and deadline.
             onShowNext(itemId);
         }
-        catch (IllegalArgumentException exception) {
+        catch (IllegalArgumentException exception)
+        {
             view.showError(exception.getMessage());
         }
-        catch (IllegalStateException exception) {
+        catch (IllegalStateException exception)
+        {
             view.showError(exception.getMessage());
         }
     }
 
-    
-    
+
     /**
-     * Ends the menu loop and stops the expiration timer. Calling this method
-     * more than once is safe.
+     * Records whether a claimed item was picked up.
+     *
+     * If pickup succeeds, the model marks the pickup
+     * as confirmed and the item remains unavailable.
+     *
+     * If the student does not show up, the model
+     * removes that student and makes the item
+     * available to the next person in the waitlist.
+     *
+     * The controller displays the updated item status.
+     *
+     * @param itemId
+     *            the ID of the claimed item
+     * @param completed
+     *            true if pickup succeeded,
+     *            false if the student did not show up
+     */
+    public void onRecordPickup(int itemId, boolean completed)
+    {
+        try
+        {
+            String student = model.recordPickup(
+                itemId,
+                completed,
+                System.currentTimeMillis());
+
+            if (completed)
+            {
+                view.showMessage(
+                    "Pickup confirmed for " + student + ".");
+            }
+            else
+            {
+                view.showMessage(
+                    student + " did not pick up the item.");
+            }
+
+            ItemSnapshot updated =
+                model.getItemSnapshot(itemId);
+
+            view.showItemStatus(updated);
+
+            if (!updated.isClaimed())
+            {
+                onShowNext(itemId);
+            }
+        }
+        catch (IllegalArgumentException exception)
+        {
+            view.showError(exception.getMessage());
+        }
+        catch (IllegalStateException exception)
+        {
+            view.showError(exception.getMessage());
+        }
+    }
+
+
+    /**
+     * Stops the application menu and cancels
+     * the background expiration timer.
+     *
+     * This method can be called more than once
+     * without causing an error.
      */
     public void onQuit()
     {
