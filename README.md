@@ -1,4 +1,5 @@
-# ReHome — Deliverable 4: Second Prototype + Tests
+
+# ReHome — Deliverable 5: Final Build
 
 **CS 2114 — Software Design & Data Structures — Fall 2026**
 
@@ -6,78 +7,103 @@
 
 ## Project Overview
 
-ReHome is a Java console application that allows college students to give away usable items instead of throwing them away. Students can create listings, search for available items, and join individual FIFO waitlists. Donors can pass an item to the next student or mark it as claimed.
+ReHome is a Java console application that helps college students give away usable items instead of throwing them away. Students can create listings, search for available items, and join a separate first-in, first-out (FIFO) waitlist for each item. Donors can pass an offer to the next student or mark an item as claimed.
 
-For Deliverable 4, we expanded our first prototype by implementing **waitlist cancellation**. Students can now remove their requests from any position in a singly linked queue without changing the order of the remaining students.
+Our Deliverable 4 change was **waitlist cancellation**. A student can cancel a request from the front, middle, or end of a custom singly linked queue without changing the order of the remaining students.
 
-The application also includes an automatic five-minute offer timer, input validation, MVC separation, and JUnit 5 tests.
+For the Deliverable 5 final build, we also added **pickup confirmation and no-show recovery**. After a student claims an item, the donor can confirm that the pickup happened or report a no-show. A confirmed pickup keeps the item unavailable. A no-show removes the claimant, makes the item available again, and gives the next waiting student a new offer window. We also improved console input retries and added tests for the final functionality.
+
+The project uses a model-view-controller (MVC) design, a custom linked FIFO queue, automatic five-minute offer expiration, and JUnit 5 testing.
 
 ## How to Run
 
 ### Requirements
 
-- Java JDK installed
+- Java JDK (Java 8 or later)
 - Eclipse IDE
-- JUnit 5 (Jupiter)
+- JUnit 5 (Jupiter) on the test build path
 
-No Maven, internet connection, database, or external account is required.
+No Maven, database, internet connection, or external account is required to run the application.
 
+### Compile the Project
 
-Compiling the Project
-
-Eclipse automatically compiles the Java files when Project → Build Automatically is enabled. To compile manually, select Project → Build Project. Any compilation errors will appear in the Problems view.
+Eclipse compiles the Java files automatically when **Project → Build Automatically** is enabled. To rebuild the project manually, select **Project → Clean**, then check the **Problems** view for compiler errors.
 
 ### Import into Eclipse
 
-1. Download the repository as a ZIP from GitHub.
-2. Extract the ZIP.
-3. Open Eclipse.
-4. Select **File → Import → General → Existing Projects into Workspace**.
-5. Select the extracted ReHome project folder.
-6. Complete the import.
-7. If necessary, add **JUnit 5** through **Build Path → Add Libraries → JUnit → JUnit 5**.
+1. Extract the ReHome project ZIP if you received it as an archive.
+2. Open Eclipse.
+3. Select **File → Import → General → Existing Projects into Workspace**.
+4. Choose the extracted ReHome project folder and finish the import.
+5. If needed, right-click the project and use **Build Path → Add Libraries → JUnit → JUnit 5**.
 
 ### Run the Application
 
-1. Open `src/ReHomeApp.java`.
-2. Right-click the file.
-3. Select **Run As → Java Application**.
-4. Follow the text-menu instructions.
+6. Open `src/ReHomeApp.java` in Eclipse.
+7. Right-click the file.
+8. Select **Run As → Java Application**.
+9. Follow the console menu.
 
-The application supports:
+The final menu is:
 
-1. Add Item
-2. View Available Items
-3. Search Items
-4. Join Waitlist
-5. Show Next Student
-6. Pass Student
-7. Claim Item
-8. Cancel Waitlist Request
-0. Quit
+| Option | Action |
+| --- | --- |
+| 1 | Add Item |
+| 2 | View Available Items |
+| 3 | Search Items |
+| 4 | Join Waitlist |
+| 5 | Show Next Student |
+| 6 | Pass Student |
+| 7 | Claim Item |
+| 8 | Cancel Waitlist Request |
+| 9 | Record Pickup or No-Show |
+| 0 | Quit |
+
+### How Offers, Claims, and Pickups Work
+
+Each item has its own FIFO linked waitlist. The first student receives an offer lasting five minutes by default. When an offer expires, that student is removed and the next student becomes eligible. The background timer checks for expired offers, and the console displays updated queue information when the user requests it; it does not continuously redraw a live countdown while someone is typing.
+
+If the front student passes or cancels their request, the next student receives a new full offer window. Canceling someone in the middle or at the end does not restart the current front student's deadline.
+
+Claiming an item makes it unavailable to other students, but its waitlist is retained until the pickup outcome is recorded. Under menu option **9**, choose **1** to confirm pickup or **2** to record a no-show. A successful pickup is confirmed and the item remains unavailable. After a no-show, the claimant leaves the queue and the item becomes available again; the next student, if there is one, receives a fresh five-minute offer. A no-show is **recorded manually by the donor**, not detected automatically.
 
 ### Run the Model Independently
 
-Run `ModelDemo.java` as a Java application.
-
-This demonstrates model operations without constructing the controller or console view, helping verify that the model is independent of the interface.
+Run `ModelDemo.java` as a Java application to demonstrate model operations without constructing the controller or console view. This helps show that the model is independent of the interface.
 
 ### Run JUnit 5 Tests
 
-1. Right-click the `test` source folder.
+1. Right-click the ReHome project or the `test` source folder in Eclipse.
 2. Select **Run As → JUnit Test**.
-3. The JUnit results panel displays the test results.
+3. Review the JUnit results and any failures in the JUnit view.
 
-The test classes are:
+The four test classes are:
 
 - `LinkedQueueTest.java`
 - `ReHomeModelTest.java`
 - `ItemSnapshotTest.java`
 - `ReHomeControllerTest.java`
 
-The tests cover FIFO operations, waitlist cancellation, model validation, timer behavior, item snapshots, and controller interactions.
+The tests cover linked-queue FIFO operations, cancellation from different queue positions, validation and error recovery, deadlines and expiration, defensive snapshots, controller workflows, pickup confirmation, and no-show recovery.
 
-## Reflection
+**Final Eclipse test result: 65 tests run, 65 passed, 0 failures, 0 errors (green JUnit bar).**
+
+## Changes in the Final Build (D4 → D5)
+
+| File | Final-build update |
+| --- | --- |
+| `Item.java` | Added a `pickupConfirmed` field for tracking successful pickup. |
+| `ItemSnapshot.java` | Added pickup status to the snapshot and the `isPickupConfirmed()` getter. |
+| `ReHomeModel.java` | Added `recordPickup()` for successful pickup and no-show recovery; retained cancellation, claims, FIFO rules, and expiration. |
+| `ReHomeController.java` | Connected menu option 9 to the pickup/no-show model operation and status display. |
+| `ConsoleView.java` | Added option 9, pickup-result input, updated status messages, and consistent input retries. |
+| `ItemSnapshotTest.java` | Added tests for pickup status and snapshot behavior. |
+| `ReHomeControllerTest.java` | Added tests for pickup/no-show menu handling and invalid-input recovery. |
+| `ReHomeModelTest.java` | Added tests for successful pickup, no-show queue advancement, and invalid pickup operations. |
+
+`LinkedQueue.java`, `LinkedQueueTest.java`, `ReHomeApp.java`, and `ModelDemo.java` did not require D5 changes. The D4 linked-queue cancellation feature remains part of the final application.
+
+## Deliverable 4 Reflection (Retained for Context)
 
 ### How did our design absorb the change?
 
@@ -93,16 +119,16 @@ If the front student cancels, the next student receives a new full offer window.
 
 ### Actual Changes Compared With Our D3 Prediction
 
-| Class | D3 Prediction | Actual D4 Change |
-|---|---|---|
-| `LinkedQueue.java` | Add `remove(T entry)` | Added removal supporting head, middle, tail, and single-node cases |
-| `ReHomeModel.java` | Add `cancelWaitlist()` | Added cancellation validation, queue updates, and deadline handling |
-| `ReHomeController.java` | Add `onCancel()` and menu handling | Added cancellation handling and updated waitlist display behavior |
-| `ConsoleView.java` | Add cancellation menu option | Added option 8 and a method for displaying the updated waitlist |
-| `Item.java` | No changes | No changes required |
-| `ItemSnapshot.java` | No changes | No changes required |
-| `ReHomeApp.java` | No changes | No changes required |
-| `ModelDemo.java` | No changes | No changes required |
+| **Class**               | **D3 Prediction**                  | **Actual D4 Change**                                                |
+| ----------------------- | ---------------------------------- | ------------------------------------------------------------------- |
+| `LinkedQueue.java`      | Add `remove(T entry)`              | Added removal supporting head, middle, tail, and single-node cases  |
+| `ReHomeModel.java`      | Add `cancelWaitlist()`             | Added cancellation validation, queue updates, and deadline handling |
+| `ReHomeController.java` | Add `onCancel()` and menu handling | Added cancellation handling and updated waitlist display behavior   |
+| `ConsoleView.java`      | Add cancellation menu option       | Added option 8 and a method for displaying the updated waitlist     |
+| `Item.java`             | No changes                         | No changes required                                                 |
+| `ItemSnapshot.java`     | No changes                         | No changes required                                                 |
+| `ReHomeApp.java`        | No changes                         | No changes required                                                 |
+| `ModelDemo.java`        | No changes                         | No changes required                                                 |
 
 Our prediction correctly identified the four classes that needed modification.
 
@@ -157,11 +183,13 @@ This would make it easier to add new item states without repeatedly changing unr
 
 We would keep these rules in the model rather than moving them into the controller or view.
 
-### What Doesn't Work Yet?
+In D5, we added a `pickupConfirmed` state and a `recordPickup()` model method. The business rules are still in the model; consolidating all item-state transitions further remains a possible future refactor.
 
-The core listing, search, waitlist, pass, claim, timer, and cancellation features are implemented.
+### What Was Still Missing at the End of D4?
 
-The remaining work includes:
+By the end of D4, the core listing, search, waitlist, pass, claim, timer, and cancellation features were implemented.
+
+At that stage, the remaining work included:
 
 - Completing and verifying same-field input retries for all invalid text entries.
 - Running the entire JUnit 5 suite in Eclipse and correcting any failures.
@@ -170,85 +198,80 @@ The remaining work includes:
 - Improving the console's presentation and user messages.
 - Reviewing final Javadocs and documentation for consistency.
 
-The console does not continuously redraw a live countdown while a student types. Background expiration occurs, and the updated waitlist appears when the console next displays the item.
+The console still does not continuously redraw a live countdown while a student types. Background expiration occurs, and the updated waitlist appears when the console next displays the item.
 
-Waitlist cancellation is implemented. No-show pickup confirmation, wish-list matching, and pickup scheduling remain outside the current build.
+At the end of D4, waitlist cancellation was implemented, while pickup confirmation, wish-list matching, and pickup scheduling were not. The D5 build adds pickup confirmation and no-show recovery; wish-list matching and pickup scheduling remain outside the final scope.
 
-## Next Steps
+## Final Build Status and Next Steps
 
-### Remaining Work for the Final Build
+### Completed in Deliverable 5
 
-We plan to complete the remaining tasks in this order:
+- The listing, search, join, show-next, pass, and claim features remain implemented.
+- Waitlist cancellation from D4 remains implemented.
+- Pickup confirmation and no-show recovery are implemented as the D5 stretch goal.
+- The automatic five-minute offer timer and custom singly linked FIFO queues remain in use.
+- The console supports repeated invalid numeric and text input without ending the session.
+- The final JUnit 5 suite was run in Eclipse and showed **65/65 tests passing**.
 
-1. Verify that all JUnit 5 tests execute successfully in Eclipse.
-2. Improve input retries for invalid names, descriptions, and other model-level inputs.
-3. Test repeated invalid inputs and ensure the application continues running.
-4. Check the five-minute timer across multiple item waitlists.
-5. Test complete add, search, join, cancel, pass, and claim workflows.
-6. Improve console messages and formatting where necessary.
-7. Review Javadocs, README instructions, and final work attribution.
-8. Perform a final team demonstration and fix any discovered issues.
+### Remaining Submission Checks
 
-### Stretch Goals: Committed vs. Dropped
+1. Run a full manual console demonstration and verify menu option 9 behaves as expected.
+2. Take a screenshot showing the green **65/65** JUnit result.
+3. Review the final demo slides and any other deliverables required by the assignment.
+4. Confirm final team attribution, including who made or reviewed the D5 changes.
+5. Export the Eclipse project to a ZIP and verify it includes the source files, test files, and this README.
 
-**Committed:**
+### Stretch Goals: Implemented vs. Not Implemented
 
-- Waitlist cancellation — implemented in the second prototype.
-- Automatic five-minute offers — retained and included in the working application.
+**Implemented in the final build:** pickup confirmation and no-show recovery. The D4 cancellation feature and the five-minute timer are also retained.
 
-**Not committed for the final build:**
+**Not implemented:** wish-list matching and pickup scheduling. A live, continuously redrawn console countdown is also outside the current interface.
 
-- No-show pickup tracking.
-- Wish-list matching.
-- Pickup scheduling.
-
-We decided to prioritize correctness, input handling, testing, and reliable queue behavior instead of expanding the application's scope unnecessarily.
-
-### Three-Minute Demonstration Plan
+### Three-Minute Final Demonstration Plan
 
 | Time | Demonstration |
-|---|---|
-| 0:00–0:20 | Launch ReHome and show the console menu |
-| 0:20–0:45 | Add a desk lamp and a textbook |
-| 0:45–1:10 | Search for the lamp and join Liam, Luc, and Tayshaun to its waitlist |
-| 1:10–1:40 | Cancel Luc's middle request and show that Liam and Tayshaun remain in order |
-| 1:40–2:05 | Cancel Liam's front request and show that Tayshaun becomes first with a new deadline |
-| 2:05–2:25 | Attempt an invalid cancellation and show that the program continues running |
-| 2:25–2:45 | Claim the lamp for Tayshaun and show that it is no longer available |
-| 2:45–3:00 | Show the JUnit 5 test results and briefly explain the queue's independent tests |
+| --- | --- |
+| 0:00–0:20 | Launch ReHome and explain the item-listing and FIFO waitlist idea. |
+| 0:20–0:45 | Add a desk lamp; join Liam, Luc, and Tayshaun to its waitlist. |
+| 0:45–1:10 | Cancel Luc's middle request and show that Liam and Tayshaun stay in order. |
+| 1:10–1:30 | Enter an invalid cancellation and show that the program recovers. |
+| 1:30–1:50 | Let Liam claim the lamp; show that it is no longer available. |
+| 1:50–2:15 | Select option 9 and record Liam as a no-show; show that Tayshaun becomes first. |
+| 2:15–2:35 | Let Tayshaun claim the lamp, then use option 9 to confirm pickup. |
+| 2:35–3:00 | Show the lamp is unavailable and display the green 65/65 JUnit result. |
 
-**Total planned duration: 3 minutes.**
+**Total planned duration: 3 minutes.** This plan covers the main workflow, the D4 cancellation change, the D5 pickup/no-show stretch goal, bad-input handling, and testing evidence. The timing is a target for rehearsal rather than a measured runtime.
 
-The demonstration focuses on the feature introduced in Deliverable 4 while also showing that the existing functionality remains operational.
+### Team Responsibilities for Final Review
 
-### Remaining Team Responsibilities
+The following responsibilities were planned during D4. Confirm the final division of work before submitting:
 
-| Team member | Planned final-build responsibilities |
-|---|---|
-| Sajjad | Model integration, cancellation validation, timer integration and testing, model tests, documentation |
-| Liam | Linked queue verification, removal edge cases, queue JUnit tests |
-| Luc | Controller integration, cancellation handling, controller tests |
+| Team member | Planned area |
+| --- | --- |
+| Sajjad | Model integration, timer and deadline tests, model tests, documentation |
+| Liam | Linked-queue verification, removal edge cases, FIFO tests |
+| Luc | Controller integration, controller tests, application workflow |
 | Tayshaun | Console input recovery, menu usability, invalid-input testing |
-
-All team members will participate in verifying the application and preparing the final demonstration.
 
 ## Attribution
 
-| Class or Test File | Contributions |
-|---|---|
-| `LinkedQueue.java` | **Liam:** Linked FIFO operations, node removal, and head/tail handling. **Sajjad:** FIFO behavior and integration with the ReHome model. |
-| `Node<T>` (nested in `LinkedQueue.java`) | **Liam:** Node and link design, head/tail updates, and removal edge cases. **Sajjad:** Last-node removal and queue behavior review. |
-| `Item.java` | **Sajjad:** Item fields, waitlist ownership, claim state, and deadline design. |
-| `ItemSnapshot.java` | **Sajjad:** Snapshot methods, getters, and defensive-copy design. |
-| `ReHomeModel.java` | **Sajjad:** Model methods, cancellation logic, validation, offer expiration, and timer-related model behavior. **Tayshaun:** Bad-input and edge-case review. |
-| `ConsoleView.java` | **Tayshaun:** Console menu, input handling, error messages, and cancellation display updates. |
-| `ReHomeController.java` | **Luc:** Controller actions, cancellation menu handling, and model/view communication. **Sajjad:** Automatic timer integration, deadline coordination, and model/controller interactions. |
-| `ReHomeApp.java` | **Luc:** Application startup and controller/view/model integration. |
-| `ModelDemo.java` | **Sajjad:** Standalone model demonstration and fixed-time test scenarios. **Luc:** Integration-flow review. |
-| `LinkedQueueTest.java` | **Liam:** Queue tests, cancellation cases, and head/tail verification. **Sajjad:** FIFO and interleaved-operation test planning. |
-| `ReHomeModelTest.java` | **Sajjad:** Model tests, cancellation validation, deadline behavior, and stale-offer cases. **Tayshaun:** Invalid-input test cases and review. |
-| `ItemSnapshotTest.java` | **Sajjad:** Snapshot getter tests and defensive-copy testing. |
-| `ReHomeControllerTest.java` | **Luc:** Controller interaction tests and cancellation behavior. **Tayshaun:** Input-recovery cases. **Sajjad:** Timer and integration test planning. |
+The contribution table below is carried forward from the D4 README. It describes the work recorded at that stage; the team should verify and update attribution for D5 work before final submission.
+
+| **Class or Test File**                   | **Contributions**                                                                                                                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LinkedQueue.java`                       | **Liam:** Linked FIFO operations, node removal, and head/tail handling. **Sajjad:** FIFO behavior and integration with the ReHome model.                                                  |
+| Node (nested in `LinkedQueue.java`) | **Liam:** Node and link design, head/tail updates, and removal edge cases. **Sajjad:** Last-node removal and queue behavior review.                                                       |
+| `Item.java`                              | **Sajjad:** Item fields, waitlist ownership, claim state, and deadline design.                                                                                                            |
+| `ItemSnapshot.java`                      | **Sajjad:** Snapshot methods, getters, and defensive-copy design.                                                                                                                         |
+| `ReHomeModel.java`                       | **Sajjad:** Model methods, cancellation logic, validation, offer expiration, and timer-related model behavior. **Tayshaun:** Bad-input and edge-case review.                              |
+| `ConsoleView.java`                       | **Tayshaun:** Console menu, input handling, error messages, and cancellation display updates.                                                                                             |
+| `ReHomeController.java`                  | **Luc:** Controller actions, cancellation menu handling, and model/view communication. **Sajjad:** Automatic timer integration, deadline coordination, and model/controller interactions. |
+| `ReHomeApp.java`                         | **Luc:** Application startup and controller/view/model integration.                                                                                                                       |
+| `ModelDemo.java`                         | **Sajjad:** Standalone model demonstration and fixed-time test scenarios. **Luc:** Integration-flow review.                                                                               |
+| `LinkedQueueTest.java`                   | **Liam:** Queue tests, cancellation cases, and head/tail verification. **Sajjad:** FIFO and interleaved-operation test planning.                                                          |
+| `ReHomeModelTest.java`                   | **Sajjad:** Model tests, cancellation validation, deadline behavior, and stale-offer cases. **Tayshaun:** Invalid-input test cases and review.                                            |
+| `ItemSnapshotTest.java`                  | **Sajjad:** Snapshot getter tests and defensive-copy testing.                                                                                                                             |
+| `ReHomeControllerTest.java`              | **Luc:** Controller interaction tests and cancellation behavior. **Tayshaun:** Input-recovery cases. **Sajjad:** Timer and integration test planning.                                     |
 
 ### GenAI Note
 
@@ -261,3 +284,5 @@ We used ChatGPT more heavily when working on the automatic five-minute timer bec
 For Deliverable 4, we used ChatGPT to help draft and revise the methods for waitlist cancellation, including `remove(T entry)` and `cancelWaitlist()`. It also helped us expand our existing JUnit 5 tests to cover removal from different positions, invalid inputs, timer behavior, and FIFO order after multiple operations.
 
 We also used it to help organize and revise the README, including our reflection, next steps, attribution, and demonstration plan. We used the suggestions while developing and improving the methods and features we had planned for ReHome.
+
+For Deliverable 5, we used ChatGPT to help draft and revise complete Java class updates for the pickup/no-show feature, including the model, controller, view, item state, and snapshots. It also helped us expand JUnit 5 tests, write Javadocs, and revise this README to reflect the final application. We copied the revised code into Eclipse and ran the test suite there; Eclipse showed 65 out of 65 tests passing with a green bar.
