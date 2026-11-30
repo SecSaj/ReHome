@@ -1,28 +1,39 @@
+
 import java.util.ArrayList;
-import java.util.Locale;
 
 /**
- * Manages donated items and their waiting lists in ReHome. This class contains
- * the application's main business logic, including item validation, searching,
- * FIFO waitlists, claims, passes, and timed offer expiration. The model does
- * not depend on the controller or view. Public operations are synchronized
- * because the menu and timer may access the model from different threads.
+ * Manages donated items and their waiting lists in ReHome.
+ *
+ * This class contains the application's main business logic,
+ * including item validation, searching, FIFO waitlists,
+ * cancellation, claims, passes, timed offer expiration,
+ * pickup confirmation, and no-show recovery.
+ *
+ * The model does not depend on the controller or view.
+ *
+ * Public operations are synchronized because the menu
+ * and timer may access the model from different threads.
  */
 public class ReHomeModel
 {
-
-    /**
-     * Default offer duration of five minutes.
-     */
+    /** Default offer duration of five minutes. */
     public static final long DEFAULT_OFFER_MILLIS = 300000L;
 
+    /** Collection of donated item listings. */
     private final ArrayList<Item> items;
+
+    /** Duration of each offer in milliseconds. */
     private final long offerWindowMillis;
+
+    /** The identification number for the next item. */
     private int nextItemId;
 
+
     /**
-     * Creates an empty ReHome model. Each student at the front of a waitlist
-     * receives five minutes to respond.
+     * Creates an empty ReHome model.
+     *
+     * Each student at the front of a waitlist receives
+     * five minutes to respond.
      */
     public ReHomeModel()
     {
@@ -31,8 +42,9 @@ public class ReHomeModel
 
 
     /**
-     * Creates an empty model with a custom offer duration. A shorter duration
-     * is useful for testing timeouts.
+     * Creates an empty model with a custom offer duration.
+     *
+     * A shorter duration is useful for testing timeouts.
      *
      * @param offerWindowMillis
      *            the duration of each offer in milliseconds
@@ -54,9 +66,11 @@ public class ReHomeModel
 
 
     /**
-     * Adds a new item to the catalog. The item name is required. Descriptions
-     * and categories may be empty. An invalid item does not consume an
-     * identification number.
+     * Adds a new item to the catalog.
+     *
+     * The item name is required. Descriptions and
+     * categories may be empty. Invalid items do not
+     * consume an identification number.
      *
      * @param name
      *            the item name, 1 to 60 characters
@@ -68,19 +82,23 @@ public class ReHomeModel
      * @throws IllegalArgumentException
      *             if any field contains invalid text
      */
-    public synchronized
-        int
-        addItem(String name, String description, String category)
+    public synchronized int addItem(
+        String name, String description, String category)
     {
+        String cleanName =
+            checkText(name, "Item name", 1, 60);
 
-        String cleanName = checkText(name, "Item name", 1, 60);
+        String cleanDescription =
+            checkText(description, "Description", 0, 200);
 
-        String cleanDescription = checkText(description, "Description", 0, 200);
+        String cleanCategory =
+            checkText(category, "Category", 0, 30);
 
-        String cleanCategory = checkText(category, "Category", 0, 30);
-
-        Item item =
-            new Item(nextItemId, cleanName, cleanDescription, cleanCategory);
+        Item item = new Item(
+            nextItemId,
+            cleanName,
+            cleanDescription,
+            cleanCategory);
 
         items.add(item);
         nextItemId++;
@@ -90,23 +108,26 @@ public class ReHomeModel
 
 
     /**
-     * Returns all items that have not been claimed. Items appear in their
-     * original ID order.
+     * Returns all items that have not been claimed.
+     *
+     * Items appear in their original ID order.
      *
      * @return a list of available item snapshots
      */
     public synchronized ArrayList<ItemSnapshot> getAvailableItems()
     {
-
         return searchItems("", "");
     }
 
 
     /**
-     * Searches available items using a keyword and category. Keyword matching
-     * checks item names and descriptions. Category matching requires an exact
-     * category name. Both comparisons ignore capitalization. Empty search
-     * values mean no filter.
+     * Searches available items using a keyword and category.
+     *
+     * Keyword matching checks item names and descriptions.
+     * Category matching requires an exact category name.
+     * Both comparisons ignore capitalization.
+     *
+     * Empty search values mean no filter.
      *
      * @param keyword
      *            the keyword to search for
@@ -114,32 +135,36 @@ public class ReHomeModel
      *            the category to filter by
      * @return a list of matching available items
      * @throws IllegalArgumentException
-     *             if a search value is null, too long, or contains invalid
-     *             characters
+     *             if a search value is invalid
      */
-    public synchronized
-        ArrayList<ItemSnapshot>
-        searchItems(String keyword, String category)
+    public synchronized ArrayList<ItemSnapshot> searchItems(
+        String keyword, String category)
     {
+        String cleanKeyword =
+            checkText(keyword, "Keyword", 0, 200);
 
-        String cleanKeyword = checkText(keyword, "Keyword", 0, 200);
+        String cleanCategory =
+            checkText(category, "Category filter", 0, 30);
 
-        String cleanCategory = checkText(category, "Category filter", 0, 30);
-
-        ArrayList<ItemSnapshot> matches = new ArrayList<ItemSnapshot>();
+        ArrayList<ItemSnapshot> matches =
+            new ArrayList<ItemSnapshot>();
 
         for (Item item : items)
         {
-            boolean textMatches = cleanKeyword.isEmpty()
+            boolean textMatches =
+                cleanKeyword.isEmpty()
                 || containsIgnoreCase(item.name, cleanKeyword)
-                || containsIgnoreCase(item.description, cleanKeyword);
+                || containsIgnoreCase(
+                    item.description, cleanKeyword);
 
-            boolean categoryMatches = cleanCategory.isEmpty()
+            boolean categoryMatches =
+                cleanCategory.isEmpty()
                 || item.category.equalsIgnoreCase(cleanCategory);
 
-            if (!item.claimed && textMatches && categoryMatches)
+            if (!item.claimed
+                && textMatches
+                && categoryMatches)
             {
-
                 matches.add(item.snapshot());
             }
         }
@@ -149,8 +174,10 @@ public class ReHomeModel
 
 
     /**
-     * Returns a snapshot of an item with the given ID. Claimed items may still
-     * be looked up, even though they are excluded from available-item searches.
+     * Returns a snapshot of an item with the given ID.
+     *
+     * Claimed items may still be looked up, even though
+     * they are excluded from available-item searches.
      *
      * @param itemId
      *            the item's unique ID
@@ -160,16 +187,19 @@ public class ReHomeModel
      */
     public synchronized ItemSnapshot getItemSnapshot(int itemId)
     {
-
         return findItem(itemId).snapshot();
     }
 
 
     /**
-     * Adds a student to the back of an item's waitlist. Students are served in
-     * FIFO order. If the queue was empty, the new student becomes the front and
-     * receives an active offer deadline. Duplicate names are rejected
-     * regardless of capitalization or surrounding spaces.
+     * Adds a student to the back of an item's waitlist.
+     *
+     * Students are served in FIFO order. If the queue
+     * was empty, the new student becomes the front and
+     * receives an active offer deadline.
+     *
+     * Duplicate names are rejected regardless of
+     * capitalization or surrounding spaces.
      *
      * @param itemId
      *            the ID of the requested item
@@ -178,19 +208,17 @@ public class ReHomeModel
      * @param nowMillis
      *            the current time in milliseconds
      * @throws IllegalArgumentException
-     *             if the ID, name, or time is invalid, or the name is a
-     *             duplicate
+     *             if an argument is invalid or duplicated
      * @throws IllegalStateException
-     *             if the item is claimed
+     *             if the item has already been claimed
      */
-    public synchronized
-        void
-        joinWaitlist(int itemId, String studentName, long nowMillis)
+    public synchronized void joinWaitlist(
+        int itemId, String studentName, long nowMillis)
     {
-
         Item item = findItem(itemId);
 
-        String cleanName = checkText(studentName, "Student name", 1, 60);
+        String cleanName =
+            checkText(studentName, "Student name", 1, 60);
 
         checkTime(nowMillis);
         requireAvailable(item);
@@ -212,22 +240,28 @@ public class ReHomeModel
 
         if (wasEmpty)
         {
-            item.offerDeadlineMillis = deadlineAfter(nowMillis);
+            item.offerDeadlineMillis =
+                deadlineAfter(nowMillis);
         }
     }
 
 
     /**
-     * Returns the student currently at the front of an item's waitlist. This
-     * method does not remove the student.
+     * Returns the student currently at the front
+     * of an item's waitlist.
+     *
+     * This method does not remove the student.
+     *
+     * Call expireOffers first when an immediate
+     * timeout refresh is needed.
      *
      * @param itemId
      *            the item's unique ID
      * @return the next student's name, or null if empty
      * @throws IllegalArgumentException
-     *             if the ID is invalid
+     *             if the item ID is invalid
      * @throws IllegalStateException
-     *             if the item is claimed
+     *             if the item has already been claimed
      */
     public synchronized String peekNext(int itemId)
     {
@@ -245,10 +279,13 @@ public class ReHomeModel
 
 
     /**
-     * Removes the current front student when they pass. Expired offers are
-     * processed before the requested student is checked. A stale name cannot
-     * remove the student who has since moved to the front. The next student
-     * receives a new full offer window.
+     * Removes the current front student when they pass.
+     *
+     * Expired offers are processed before the requested
+     * student is checked. A stale name cannot remove
+     * the student who has moved to the front.
+     *
+     * The next student receives a new full offer window.
      *
      * @param itemId
      *            the item's unique ID
@@ -260,17 +297,15 @@ public class ReHomeModel
      * @throws IllegalArgumentException
      *             if an argument is invalid
      * @throws IllegalStateException
-     *             if the queue is empty, the item is claimed, or the offer is
-     *             stale
+     *             if the queue is empty, claimed, or stale
      */
-    public synchronized
-        String
-        passStudent(int itemId, String expectedFront, long nowMillis)
+    public synchronized String passStudent(
+        int itemId, String expectedFront, long nowMillis)
     {
-
         Item item = findItem(itemId);
 
-        String expected = checkText(expectedFront, "Expected student", 1, 60);
+        String expected =
+            checkText(expectedFront, "Expected student", 1, 60);
 
         checkTime(nowMillis);
         requireAvailable(item);
@@ -282,11 +317,12 @@ public class ReHomeModel
 
         if (item.waitlist.isEmpty())
         {
-            item.offerDeadlineMillis = 0;
+            item.offerDeadlineMillis = 0L;
         }
         else
         {
-            item.offerDeadlineMillis = deadlineAfter(nowMillis);
+            item.offerDeadlineMillis =
+                deadlineAfter(nowMillis);
         }
 
         return removed;
@@ -294,10 +330,14 @@ public class ReHomeModel
 
 
     /**
-     * Marks an item as claimed by its current front student. Expired offers are
-     * processed before accepting the claim. The item becomes unavailable and
-     * its active deadline is cleared. The waiting list is retained for possible
-     * future no-show handling, which is not implemented yet.
+     * Marks an item as claimed by its current front student.
+     *
+     * Expired offers are processed before accepting the
+     * claim. The item becomes unavailable, and its active
+     * deadline is cleared.
+     *
+     * The waiting list is retained so pickup confirmation
+     * and no-show recovery can be handled later.
      *
      * @param itemId
      *            the item's unique ID
@@ -309,17 +349,15 @@ public class ReHomeModel
      * @throws IllegalArgumentException
      *             if an argument is invalid
      * @throws IllegalStateException
-     *             if the queue is empty, the item is claimed, or the offer is
-     *             stale
+     *             if the queue is empty, claimed, or stale
      */
-    public synchronized
-        String
-        claimItem(int itemId, String expectedFront, long nowMillis)
+    public synchronized String claimItem(
+        int itemId, String expectedFront, long nowMillis)
     {
-
         Item item = findItem(itemId);
 
-        String expected = checkText(expectedFront, "Expected student", 1, 60);
+        String expected =
+            checkText(expectedFront, "Expected student", 1, 60);
 
         checkTime(nowMillis);
         requireAvailable(item);
@@ -328,7 +366,7 @@ public class ReHomeModel
         checkExpectedFront(item, expected);
 
         item.claimed = true;
-        item.offerDeadlineMillis = 0;
+        item.offerDeadlineMillis = 0L;
 
         return item.waitlist.peek();
     }
@@ -336,15 +374,20 @@ public class ReHomeModel
 
     /**
      * Cancels a student's request from an item's waitlist.
-     * <p>
-     * The student may be removed from the front, middle, or end of the queue.
-     * The remaining students keep their original FIFO order.
-     * </p>
-     * <p>
-     * If the first student cancels, the next student receives a new full offer
-     * window. Canceling someone in the middle or at the end does not reset the
-     * current student's deadline.
-     * </p>
+     *
+     * The student may be removed from the front, middle,
+     * or end of the queue. Remaining students keep their
+     * original FIFO order.
+     *
+     * Names are matched without regard to capitalization
+     * or surrounding spaces.
+     *
+     * If the front student cancels, the next student
+     * receives a new full offer window. Canceling a
+     * middle or tail student does not reset the current
+     * student's deadline.
+     *
+     * Expired offers are processed before cancellation.
      *
      * @param itemId
      *            the ID of the selected item
@@ -352,59 +395,55 @@ public class ReHomeModel
      *            the student canceling their request
      * @param nowMillis
      *            the current time in milliseconds
-     * @return true if the student was removed, false if not found
+     * @return true if the student was removed,
+     *         false if the student was not found
      * @throws IllegalArgumentException
-     *             if the item ID, name, or time is invalid
+     *             if the ID, name, or time is invalid
      * @throws IllegalStateException
-     *             if the item is claimed
+     *             if the item has already been claimed
      */
-    public synchronized
-        boolean
-        cancelWaitlist(int itemId, String studentName, long nowMillis)
+    public synchronized boolean cancelWaitlist(
+        int itemId, String studentName, long nowMillis)
     {
-
         Item item = findItem(itemId);
 
-        String cleanName = checkText(studentName, "Student name", 1, 60);
+        String requestedName =
+            checkText(studentName, "Student name", 1, 60);
 
         checkTime(nowMillis);
         requireAvailable(item);
 
-        // Process offers that have already expired.
         expireItem(item, nowMillis);
 
-        // Find the stored name without changing queue order.
         String storedName = null;
 
         for (String waitingName : item.waitlist.toList())
         {
-            if (waitingName.equalsIgnoreCase(cleanName))
+            if (waitingName.equalsIgnoreCase(requestedName))
             {
                 storedName = waitingName;
                 break;
             }
         }
 
-        // Student is not on this item's waitlist.
         if (storedName == null)
         {
             return false;
         }
 
-        // Remember whether the student is currently first.
-        boolean wasFront = item.waitlist.peek().equals(storedName);
+        boolean wasFront =
+            item.waitlist.peek().equals(storedName);
 
-        // Remove the student using our LinkedQueue method.
         item.waitlist.remove(storedName);
 
-        // Update the deadline when necessary.
         if (item.waitlist.isEmpty())
         {
             item.offerDeadlineMillis = 0L;
         }
         else if (wasFront)
         {
-            item.offerDeadlineMillis = deadlineAfter(nowMillis);
+            item.offerDeadlineMillis =
+                deadlineAfter(nowMillis);
         }
 
         return true;
@@ -412,9 +451,89 @@ public class ReHomeModel
 
 
     /**
-     * Removes expired front students from all available items' waitlists. If
-     * several offer windows have passed, the method can expire multiple
-     * students during one call.
+     * Records whether a student successfully picked up
+     * an item they previously claimed.
+     *
+     * If pickup succeeds, the item remains claimed and
+     * becomes permanently unavailable.
+     *
+     * If the student does not show up, their request is
+     * removed from the front of the waitlist. The item
+     * becomes available again, and the next waiting
+     * student receives a new full offer window.
+     *
+     * If no students remain, the item becomes available
+     * with an empty waitlist and no active deadline.
+     *
+     * @param itemId
+     *            the identification number of the claimed item
+     * @param pickupCompleted
+     *            true if pickup succeeded, false for a no-show
+     * @param nowMillis
+     *            the current time in milliseconds
+     * @return the name of the student who originally
+     *         claimed the item
+     * @throws IllegalArgumentException
+     *             if the item ID or time is invalid
+     * @throws IllegalStateException
+     *             if the item has not been claimed or
+     *             pickup has already been confirmed
+     */
+    public synchronized String recordPickup(
+        int itemId, boolean pickupCompleted, long nowMillis)
+    {
+        Item item = findItem(itemId);
+
+        checkTime(nowMillis);
+
+        if (!item.claimed)
+        {
+            throw new IllegalStateException(
+                "Item has not been claimed yet.");
+        }
+
+        if (item.pickupConfirmed)
+        {
+            throw new IllegalStateException(
+                "Pickup is already confirmed.");
+        }
+
+        String student = item.waitlist.peek();
+
+        if (pickupCompleted)
+        {
+            item.pickupConfirmed = true;
+        }
+        else
+        {
+            item.waitlist.dequeue();
+            item.claimed = false;
+
+            if (item.waitlist.isEmpty())
+            {
+                item.offerDeadlineMillis = 0L;
+            }
+            else
+            {
+                item.offerDeadlineMillis =
+                    deadlineAfter(nowMillis);
+            }
+        }
+
+        return student;
+    }
+
+
+    /**
+     * Removes expired front students from all available
+     * items' waitlists.
+     *
+     * If several offer windows have passed, the method
+     * can expire multiple students during one call.
+     *
+     * Each new deadline is based on the previous deadline
+     * so delayed timer checks do not unfairly extend
+     * expired offers.
      *
      * @param nowMillis
      *            the current time in milliseconds
@@ -444,16 +563,17 @@ public class ReHomeModel
      * Finds an item using its permanent ID.
      *
      * @param itemId
-     *            the item ID to locate
+     *            the ID of the item to locate
      * @return the matching Item object
      * @throws IllegalArgumentException
-     *             if the ID is unknown
+     *             if the item ID is unknown
      */
     private Item findItem(int itemId)
     {
         if (itemId <= 0)
         {
-            throw new IllegalArgumentException("Unknown item ID: " + itemId);
+            throw new IllegalArgumentException(
+                "Unknown item ID: " + itemId);
         }
 
         for (Item item : items)
@@ -464,7 +584,8 @@ public class ReHomeModel
             }
         }
 
-        throw new IllegalArgumentException("Unknown item ID: " + itemId);
+        throw new IllegalArgumentException(
+            "Unknown item ID: " + itemId);
     }
 
 
@@ -474,7 +595,7 @@ public class ReHomeModel
      * @param item
      *            the item being checked
      * @throws IllegalStateException
-     *             if the item is claimed
+     *             if the item is already claimed
      */
     private void requireAvailable(Item item)
     {
@@ -487,23 +608,24 @@ public class ReHomeModel
 
 
     /**
-     * Ensures that a pass or claim refers to the student currently at the front
-     * of the queue.
+     * Ensures that a pass or claim refers to the student
+     * currently at the front of the queue.
      *
      * @param item
      *            the item being processed
      * @param expected
      *            the expected student's name
      * @throws IllegalStateException
-     *             if the waitlist is empty or the expected name is no longer at
-     *             the front
+     *             if the waitlist is empty or the
+     *             expected name is no longer at the front
      */
-    private void checkExpectedFront(Item item, String expected)
+    private void checkExpectedFront(
+        Item item, String expected)
     {
-
         if (item.waitlist.isEmpty())
         {
-            throw new IllegalStateException("Nobody is waiting.");
+            throw new IllegalStateException(
+                "Nobody is waiting.");
         }
 
         if (!item.waitlist.peek().equalsIgnoreCase(expected))
@@ -515,24 +637,27 @@ public class ReHomeModel
 
 
     /**
-     * Processes expired offers for one item. When a deadline passes, the front
-     * student is removed. The next deadline is based on the previous deadline
-     * so delayed timer checks do not give expired requests extra time.
+     * Processes expired offers for one item.
+     *
+     * When a deadline passes, the front student is
+     * removed. The next deadline is based on the
+     * previous deadline so delayed timer checks
+     * do not give expired requests extra time.
      *
      * @param item
      *            the item whose queue is checked
      * @param nowMillis
-     *            the current time
+     *            the current time in milliseconds
      * @return the number of students removed
      */
     private int expireItem(Item item, long nowMillis)
     {
         int count = 0;
 
-        while (!item.waitlist.isEmpty() && item.offerDeadlineMillis > 0
+        while (!item.waitlist.isEmpty()
+            && item.offerDeadlineMillis > 0
             && nowMillis >= item.offerDeadlineMillis)
         {
-
             long oldDeadline = item.offerDeadlineMillis;
 
             item.waitlist.dequeue();
@@ -540,11 +665,12 @@ public class ReHomeModel
 
             if (item.waitlist.isEmpty())
             {
-                item.offerDeadlineMillis = 0;
+                item.offerDeadlineMillis = 0L;
             }
             else
             {
-                item.offerDeadlineMillis = deadlineAfter(oldDeadline);
+                item.offerDeadlineMillis =
+                    deadlineAfter(oldDeadline);
             }
         }
 
@@ -555,9 +681,12 @@ public class ReHomeModel
     /**
      * Calculates a student's offer deadline.
      *
+     * If the calculation would overflow a long value,
+     * the maximum long value is returned instead.
+     *
      * @param startTime
-     *            the beginning of the offer
-     * @return the deadline in milliseconds
+     *            the beginning of the offer in milliseconds
+     * @return the calculated deadline in milliseconds
      */
     private long deadlineAfter(long startTime)
     {
@@ -582,32 +711,36 @@ public class ReHomeModel
     {
         if (nowMillis < 0)
         {
-            throw new IllegalArgumentException("Time cannot be negative.");
+            throw new IllegalArgumentException(
+                "Time cannot be negative.");
         }
     }
 
 
     /**
-     * Checks whether one string contains another, ignoring capitalization.
+     * Checks whether one string contains another,
+     * ignoring capitalization.
      *
      * @param text
      *            the original string
      * @param search
      *            the search text
-     * @return true if text contains search; false otherwise
+     * @return true if the text contains the search,
+     *         false otherwise
      */
-    private boolean containsIgnoreCase(String text, String search)
+    private boolean containsIgnoreCase(
+        String text, String search)
     {
-
-        return text.toLowerCase(Locale.ROOT)
-            .contains(search.toLowerCase(Locale.ROOT));
+        return text.toLowerCase(java.util.Locale.ROOT)
+            .contains(search.toLowerCase(java.util.Locale.ROOT));
     }
 
 
     /**
-     * Validates text and removes surrounding spaces. Control characters are
-     * checked before trimming, so invalid characters cannot be silently
-     * removed.
+     * Validates text and removes surrounding spaces.
+     *
+     * Control characters are checked before trimming,
+     * so invalid characters cannot be silently removed.
      *
      * @param value
      *            the original text
@@ -619,25 +752,26 @@ public class ReHomeModel
      *            the maximum permitted length
      * @return the validated and trimmed text
      * @throws IllegalArgumentException
-     *             if text is null, too short, too long, or contains invalid
-     *             characters
+     *             if text is null, too short, too long,
+     *             or contains invalid characters
      */
-    private String checkText(String value, String field, int min, int max)
+    private String checkText(
+        String value, String field, int min, int max)
     {
-
         if (value == null)
         {
-            throw new IllegalArgumentException(field + " cannot be null.");
+            throw new IllegalArgumentException(
+                field + " cannot be null.");
         }
 
         for (int i = 0; i < value.length(); i++)
         {
             char c = value.charAt(i);
 
-            if (Character.isISOControl(c) || Character.isSurrogate(c)
+            if (Character.isISOControl(c)
+                || Character.isSurrogate(c)
                 || Character.getType(c) == Character.FORMAT)
             {
-
                 throw new IllegalArgumentException(
                     field + " has an invalid character.");
             }
@@ -648,7 +782,8 @@ public class ReHomeModel
         if (clean.length() < min || clean.length() > max)
         {
             throw new IllegalArgumentException(
-                field + " must have " + min + " to " + max + " characters.");
+                field + " must have " + min
+                    + " to " + max + " characters.");
         }
 
         return clean;
