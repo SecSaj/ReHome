@@ -39,10 +39,10 @@ Eclipse compiles the Java files automatically when **Project → Build Automatic
 
 ### Run the Application
 
-6. Open `src/ReHomeApp.java` in Eclipse.
-7. Right-click the file.
-8. Select **Run As → Java Application**.
-9. Follow the console menu.
+1. Open `src/ReHomeApp.java` in Eclipse.
+2. Right-click the file.
+3. Select **Run As → Java Application**.
+4. Follow the console menu.
 
 The final menu is:
 
@@ -234,36 +234,36 @@ At the end of D4, waitlist cancellation was implemented, while pickup confirmati
 
 **Total planned duration: 3 minutes.** This plan covers the main workflow, the D4 cancellation change, the D5 pickup/no-show stretch goal, bad-input handling, and testing evidence. The timing is a target for rehearsal rather than a measured runtime.
 
-### Team Responsibilities for Final Review
+### Team Responsibilities in the Final Build
 
-The following responsibilities were planned during D4. Confirm the final division of work before submitting:
+The team collaborated across the project. These are the primary areas of contribution in the final build:
 
-| Team member | Planned area |
+| Team member | Primary contribution |
 | --- | --- |
-| Sajjad | Model integration, timer and deadline tests, model tests, documentation |
-| Liam | Linked-queue verification, removal edge cases, FIFO tests |
-| Luc | Controller integration, controller tests, application workflow |
-| Tayshaun | Console input recovery, menu usability, invalid-input testing |
+| Sajjad | Primary model and item-state development, deadline and timer integration, final-build integration, model testing and documentation |
+| Liam | Linked-queue implementation, removal edge cases, FIFO and queue tests |
+| Luc | Controller implementation, application startup, MVC integration, controller testing |
+| Tayshaun | Console input recovery, menu and pickup usability, invalid-input and JUnit testing |
 
 ## Attribution
 
-The contribution table below is carried forward from the D4 README. It describes the work recorded at that stage; the team should verify and update attribution for D5 work before final submission.
+The following table records each team member’s primary contributions across the completed Java classes and JUnit tests, including the D4 and D5 updates. The team worked collaboratively on integration and review.
 
-| **Class or Test File**                   | **Contributions**                                                                                                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LinkedQueue.java`                       | **Liam:** Linked FIFO operations, node removal, and head/tail handling. **Sajjad:** FIFO behavior and integration with the ReHome model.                                                  |
-| Node (nested in `LinkedQueue.java`) | **Liam:** Node and link design, head/tail updates, and removal edge cases. **Sajjad:** Last-node removal and queue behavior review.                                                       |
-| `Item.java`                              | **Sajjad:** Item fields, waitlist ownership, claim state, and deadline design.                                                                                                            |
-| `ItemSnapshot.java`                      | **Sajjad:** Snapshot methods, getters, and defensive-copy design.                                                                                                                         |
-| `ReHomeModel.java`                       | **Sajjad:** Model methods, cancellation logic, validation, offer expiration, and timer-related model behavior. **Tayshaun:** Bad-input and edge-case review.                              |
-| `ConsoleView.java`                       | **Tayshaun:** Console menu, input handling, error messages, and cancellation display updates.                                                                                             |
-| `ReHomeController.java`                  | **Luc:** Controller actions, cancellation menu handling, and model/view communication. **Sajjad:** Automatic timer integration, deadline coordination, and model/controller interactions. |
-| `ReHomeApp.java`                         | **Luc:** Application startup and controller/view/model integration.                                                                                                                       |
-| `ModelDemo.java`                         | **Sajjad:** Standalone model demonstration and fixed-time test scenarios. **Luc:** Integration-flow review.                                                                               |
-| `LinkedQueueTest.java`                   | **Liam:** Queue tests, cancellation cases, and head/tail verification. **Sajjad:** FIFO and interleaved-operation test planning.                                                          |
-| `ReHomeModelTest.java`                   | **Sajjad:** Model tests, cancellation validation, deadline behavior, and stale-offer cases. **Tayshaun:** Invalid-input test cases and review.                                            |
-| `ItemSnapshotTest.java`                  | **Sajjad:** Snapshot getter tests and defensive-copy testing.                                                                                                                             |
-| `ReHomeControllerTest.java`              | **Luc:** Controller interaction tests and cancellation behavior. **Tayshaun:** Input-recovery cases. **Sajjad:** Timer and integration test planning.                                     |
+| **Class or Test File** | **Contributions** |
+| --- | --- |
+| `LinkedQueue.java` | **Liam:** Implemented and verified the singly linked FIFO queue, `remove(T entry)`, and head/tail edge cases. **Sajjad:** Reviewed queue behavior and integrated it with the model. |
+| `Node<T>` (nested in `LinkedQueue.java`) | **Liam:** Worked on the node links and head/tail updates. **Sajjad:** Reviewed last-node removal and queue invariants. |
+| `Item.java` | **Sajjad:** Led item fields, waitlist ownership, deadline and claim state, and D5 pickup-confirmation state. |
+| `ItemSnapshot.java` | **Sajjad:** Led read-only snapshot fields, getters, defensive copying, and D5 pickup-status support. |
+| `ReHomeModel.java` | **Sajjad:** Led listing/search and queue rules, cancellation, offer-expiration logic, D5 `recordPickup()` and integration. **Tayshaun:** Contributed validation and edge-case review. |
+| `ConsoleView.java` | **Tayshaun:** Led console menus, input validation/retries, errors, waitlist display, and D5 pickup-result input and status messages. |
+| `ReHomeController.java` | **Luc:** Led menu actions, cancellation, D5 pickup/no-show routing, and model/view communication. **Sajjad:** Worked on timer integration and coordinating model/controller behavior. |
+| `ReHomeApp.java` | **Luc:** Worked on application startup and connecting model, controller, and view. |
+| `ModelDemo.java` | **Sajjad:** Worked on standalone model demonstrations and fixed-time scenarios. **Luc:** Reviewed integration flow. |
+| `LinkedQueueTest.java` | **Liam:** Led FIFO, removal, head/tail, and interleaved queue tests. **Sajjad:** Contributed test planning. |
+| `ReHomeModelTest.java` | **Sajjad:** Led tests for model behavior, cancellation, deadlines, pickup confirmation, and no-show recovery. **Tayshaun:** Contributed invalid-input and edge-case tests and review. |
+| `ItemSnapshotTest.java` | **Sajjad:** Led snapshot, defensive-copy, and D5 pickup-status tests. **Tayshaun:** Contributed test review. |
+| `ReHomeControllerTest.java` | **Luc:** Led controller integration, cancellation, and pickup/no-show workflow tests. **Tayshaun:** Contributed input-recovery and invalid-menu tests. **Sajjad:** Contributed integration test planning. |
 
 ### GenAI Note
 
